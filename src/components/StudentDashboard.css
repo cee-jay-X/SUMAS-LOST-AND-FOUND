@@ -1280,3 +1280,126 @@ line-clamp: 2;
     transition-duration: .01ms !important;
   }
 }
+/* =========================================
+   STUDENT DASHBOARD — MOBILE FIXES
+========================================= */
+
+.student-dashboard,
+.student-main,
+.student-page-content,
+.student-content-card {
+  min-width: 0;
+}
+
+.student-dashboard {
+  width: 100%;
+  overflow-x: clip;
+}
+
+.student-page-content {
+  overflow-wrap: anywhere;
+}
+
+.student-form-field input,
+.student-form-field select,
+.student-form-field textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  .student-sidebar {
+    width: 100%;
+    position: relative;
+  }
+
+  .student-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-main {
+    width: 100%;
+  }
+
+  .student-topbar {
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 15px;
+  }
+
+  .student-topbar-user {
+    flex-wrap: wrap;
+  }
+
+  .student-page-content {
+    padding: 22px 13px;
+  }
+
+  .student-welcome h1 {
+    font-size: clamp(25px, 7vw, 34px);
+    overflow-wrap: anywhere;
+  }
+
+  .student-quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-content-card {
+    padding: 15px;
+  }
+
+  .student-form-grid,
+  .student-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-record {
+    flex-wrap: wrap;
+  }
+
+  .record-status {
+    margin-left: auto;
+  }
+
+  .student-choice-row {
+    flex-direction: column;
+  }
+
+  .student-choice {
+    width: 100%;
+  }
+
+  .student-dashboard-footer {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 390px) {
+  .student-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-nav-item {
+    font-size: 9px;
+    gap: 7px;
+  }
+
+  .student-page-content {
+    padding: 18px 11px;
+  }
+
+  .student-card-heading h2 {
+    font-size: 17px;
+  }
+
+  .student-form {
+    padding: 13px;
+  }
+}

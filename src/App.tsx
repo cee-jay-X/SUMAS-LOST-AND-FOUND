@@ -5,7 +5,10 @@ import type { User } from "@supabase/supabase-js";
 import "./App.css";
 import AuthModal from "./components/AuthModal";
 import StudentDashboard from "./components/StudentDashboard";
+import ManagementDashboard from "./components/ManagementDashboard";
 import { supabase } from "./lib/supabaseClient";
+
+type Role = "owner" | "admin" | "staff" | "student";
 
 type Item = {
   id: string;
@@ -78,20 +81,21 @@ const formatDate = (value: string | null) => {
 };
 
 function App() {
-  // PAGE NAVIGATION
   const [currentPage, setCurrentPage] = useState<Page>("home");
 
-  // PUBLIC WEBSITE STATE
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // AUTHENTICATION STATE
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [user, setUser] = useState<User | null>(null);
 
-  // PUBLIC SUPABASE DATA
+  // ACCOUNT ROLE
+  const [profileRole, setProfileRole] = useState<Role | null>(null);
+  const [roleLoading, setRoleLoading] = useState(false);
+  const [roleError, setRoleError] = useState("");
+
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,19 +103,15 @@ function App() {
   const [itemsError, setItemsError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // OPEN LOGIN OR REGISTRATION
   const openAuth = (mode: "login" | "signup") => {
     setAuthMode(mode);
     setAuthOpen(true);
     setMenuOpen(false);
   };
 
-  const closeMenu = () => {
-    setMenuOpen(false);
-  };
+  const closeMenu = () => setMenuOpen(false);
 
-  // CHECK AUTHENTICATION IN THE BACKGROUND
-  // THIS NO LONGER BLOCKS THE PUBLIC HOMEPAGE.
+  // AUTHENTICATION
   useEffect(() => {
     let mounted = true;
 
@@ -127,30 +127,30 @@ function App() {
 
       if (!currentUser) {
         setAuthOpen(false);
+        setProfileRole(null);
+        setRoleError("");
       }
     });
 
     const checkSession = async () => {
-      try {
-        const { data, error } = await supabase.auth.getSession();
+      const { data, error } = await supabase.auth.getSession();
 
-        if (!mounted) return;
+      if (!mounted) return;
 
-        if (error) {
-          console.error("Session error:", error.message);
-          return;
-        }
-
-        const currentUser = data.session?.user ?? null;
-
-        setUser(currentUser);
-        setCurrentPage(currentUser ? "dashboard" : "home");
-      } catch (error) {
-        console.error("Unable to check authentication:", error);
+      if (error) {
+        console.error("Session error:", error.message);
+        return;
       }
+
+      const currentUser = data.session?.user ?? null;
+
+      setUser(currentUser);
+      setCurrentPage(currentUser ? "dashboard" : "home");
     };
 
-    checkSession();
+    checkSession().catch((error) => {
+      console.error("Unable to check authentication:", error);
+    });
 
     return () => {
       mounted = false;
@@ -158,7 +158,64 @@ function App() {
     };
   }, []);
 
-  // LOAD PUBLIC STATISTICS AND REPORTS SIMULTANEOUSLY
+  // LOAD THE SIGNED-IN USER'S DATABASE ROLE
+  useEffect(() => {
+    let active = true;
+
+    const loadRole = async () => {
+      if (!user) {
+        setProfileRole(null);
+        setRoleLoading(false);
+        setRoleError("");
+        return;
+      }
+
+      setRoleLoading(true);
+      setProfileRole(null);
+      setRoleError("");
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Role lookup failed:", error.message);
+        setRoleError("Unable to verify your account permissions.");
+        setRoleLoading(false);
+        return;
+      }
+
+      const allowedRoles: Role[] = [
+        "owner",
+        "admin",
+        "staff",
+        "student",
+      ];
+
+      if (!data || !allowedRoles.includes(data.role as Role)) {
+        setRoleError(
+          "Your account does not have a valid assigned role. Please contact the system Owner."
+        );
+        setRoleLoading(false);
+        return;
+      }
+
+      setProfileRole(data.role as Role);
+      setRoleLoading(false);
+    };
+
+    loadRole();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  // PUBLIC STATISTICS AND REPORTS
   useEffect(() => {
     let active = true;
     let firstLoad = true;
@@ -167,7 +224,6 @@ function App() {
       setStatsError("");
       setItemsError("");
 
-      // Both Supabase requests run at the same time.
       const [statsResult, itemsResult] = await Promise.all([
         supabase.rpc("get_public_dashboard_stats"),
 
@@ -183,14 +239,11 @@ function App() {
 
       if (!active) return;
 
-      // PROCESS STATISTICS
       if (statsResult.error) {
         console.error("Statistics error:", statsResult.error.message);
-
         setStatsError(statsResult.error.message);
       } else {
         const statsData = statsResult.data;
-
         const statsRow = Array.isArray(statsData)
           ? statsData[0]
           : statsData;
@@ -207,35 +260,31 @@ function App() {
         }
       }
 
-      // PROCESS PUBLISHED REPORTS
       if (itemsResult.error) {
         console.error("Items error:", itemsResult.error.message);
-
         setItemsError(itemsResult.error.message);
       } else {
         const rows = (itemsResult.data ?? []) as DatabaseItem[];
 
-        const formattedItems: Item[] = rows.map((row) => {
-          const category = row.category || "Other";
+        setItems(
+          rows.map((row) => {
+            const category = row.category || "Other";
 
-          const reportType =
-            row.report_type.toLowerCase() === "lost"
-              ? "Lost"
-              : "Found";
-
-          return {
-            id: row.id,
-            name: row.title,
-            category,
-            location: row.location || "Location unavailable",
-            date: formatDate(row.incident_date || row.created_at),
-            type: reportType,
-            icon: getItemIcon(category),
-            color: getItemColor(category),
-          };
-        });
-
-        setItems(formattedItems);
+            return {
+              id: row.id,
+              name: row.title,
+              category,
+              location: row.location || "Location unavailable",
+              date: formatDate(row.incident_date || row.created_at),
+              type:
+                row.report_type.toLowerCase() === "lost"
+                  ? "Lost"
+                  : "Found",
+              icon: getItemIcon(category),
+              color: getItemColor(category),
+            };
+          })
+        );
       }
 
       if (firstLoad) {
@@ -248,18 +297,14 @@ function App() {
       if (!active) return;
 
       console.error("Dashboard loading error:", error);
-
       setStatsError("Unable to load dashboard statistics.");
       setItemsError("Unable to load reported items.");
       setLoading(false);
     });
 
-    // REFRESH PUBLIC DATA EVERY 30 SECONDS
     const interval = window.setInterval(() => {
       loadDashboard().catch((error) => {
-        if (active) {
-          console.error("Dashboard refresh error:", error);
-        }
+        if (active) console.error("Dashboard refresh error:", error);
       });
     }, 30000);
 
@@ -269,7 +314,7 @@ function App() {
     };
   }, [refreshKey]);
 
-  // REVEAL ELEMENTS WHEN THEY ENTER THE SCREEN
+  // HOMEPAGE REVEAL ANIMATIONS
   useEffect(() => {
     if (currentPage !== "home") return;
 
@@ -279,10 +324,9 @@ function App() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       !("IntersectionObserver" in window)
     ) {
-      elements.forEach((element) => {
-        element.classList.add("is-visible");
-      });
-
+      elements.forEach((element) =>
+        element.classList.add("is-visible")
+      );
       return;
     }
 
@@ -310,7 +354,6 @@ function App() {
     return () => observer.disconnect();
   }, [items.length, currentPage]);
 
-  // SEARCH AND FILTER PUBLISHED REPORTS
   const filteredItems = items.filter((item) => {
     const query = search.toLowerCase().trim();
 
@@ -325,7 +368,6 @@ function App() {
     return matchesSearch && matchesFilter;
   });
 
-  // SIGN OUT
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
 
@@ -339,15 +381,14 @@ function App() {
     setAuthOpen(false);
     setCurrentPage("home");
     setUser(null);
+    setProfileRole(null);
   };
 
-  // OPEN STUDENT DASHBOARD
-  const openStudentDashboard = () => {
+  const openDashboard = () => {
     setCurrentPage("dashboard");
     setMenuOpen(false);
   };
 
-  // OPEN PUBLIC HOMEPAGE
   const openPublicHomepage = () => {
     setCurrentPage("home");
     setMenuOpen(false);
@@ -358,37 +399,62 @@ function App() {
     });
   };
 
-  // DISPLAY STUDENT DASHBOARD
+  // DASHBOARD ROUTING
   if (user && currentPage === "dashboard") {
+    if (roleLoading) {
+      return (
+        <div className="role-loading-screen">
+          <div className="role-loading-content">
+            <div className="role-loading-icon">S</div>
+            <h2>Verifying your account</h2>
+            <p>Checking your SUMAS access permissions...</p>
+            <div className="role-loading-bar" />
+          </div>
+        </div>
+      );
+    }
+
+    if (roleError || !profileRole) {
+      return (
+        <div className="role-loading-screen">
+          <div className="role-loading-content">
+            <h2>Account verification failed</h2>
+            <p>{roleError || "Your account role could not be verified."}</p>
+            <button onClick={handleSignOut}>Sign Out</button>
+          </div>
+        </div>
+      );
+    }
+
+    if (profileRole === "student") {
+      return (
+        <StudentDashboard
+          user={user}
+          onSignOut={handleSignOut}
+          onViewHome={openPublicHomepage}
+        />
+      );
+    }
+
     return (
-      <StudentDashboard
+      <ManagementDashboard
         user={user}
+        role={profileRole}
         onSignOut={handleSignOut}
         onViewHome={openPublicHomepage}
       />
     );
   }
 
-  // DISPLAY PUBLIC HOMEPAGE IMMEDIATELY
+  // PUBLIC HOMEPAGE
   return (
     <div className="app">
-      {/* NAVIGATION */}
       <header className="navbar">
-        <a
-          className="brand"
-          href="#home"
-          onClick={closeMenu}
-        >
+        <a className="brand" href="#home" onClick={closeMenu}>
           <div className="brand-icon">S</div>
-
           <div>
-            <div className="brand-name">
-              SUMAS<span>.</span>
-            </div>
-
-            <div className="brand-subtitle">
-              LOST & FOUND
-            </div>
+            <div className="brand-name">SUMAS<span>.</span></div>
+            <div className="brand-subtitle">LOST & FOUND</div>
           </div>
         </a>
 
@@ -401,57 +467,28 @@ function App() {
           {menuOpen ? "✕" : "☰"}
         </button>
 
-        <nav
-          className={`nav-links ${menuOpen ? "menu-open" : ""}`}
-        >
-          <a
-            className="active"
-            href="#home"
-            onClick={closeMenu}
-          >
-            Home
-          </a>
-
-          <a href="#browse" onClick={closeMenu}>
-            Browse Items
-          </a>
-
-          <a href="#how-it-works" onClick={closeMenu}>
-            How It Works
-          </a>
+        <nav className={`nav-links ${menuOpen ? "menu-open" : ""}`}>
+          <a className="active" href="#home" onClick={closeMenu}>Home</a>
+          <a href="#browse" onClick={closeMenu}>Browse Items</a>
+          <a href="#how-it-works" onClick={closeMenu}>How It Works</a>
         </nav>
 
-        {/* AUTHENTICATION AND STUDENT NAVIGATION */}
         <div className="nav-actions">
           {user ? (
             <>
-              <button
-                className="login-btn"
-                onClick={openStudentDashboard}
-              >
-                Student Dashboard
+              <button className="login-btn" onClick={openDashboard}>
+                Open Dashboard
               </button>
-
-              <button
-                className="signup-btn"
-                onClick={handleSignOut}
-              >
+              <button className="signup-btn" onClick={handleSignOut}>
                 Log Out
               </button>
             </>
           ) : (
             <>
-              <button
-                className="login-btn"
-                onClick={() => openAuth("login")}
-              >
+              <button className="login-btn" onClick={() => openAuth("login")}>
                 Log In
               </button>
-
-              <button
-                className="signup-btn"
-                onClick={() => openAuth("signup")}
-              >
+              <button className="signup-btn" onClick={() => openAuth("signup")}>
                 Get Started ↗
               </button>
             </>
@@ -460,7 +497,6 @@ function App() {
       </header>
 
       <main>
-        {/* HERO SECTION */}
         <section className="hero" id="home">
           <div className="hero-content" data-reveal="left">
             <div className="eyebrow">
@@ -481,29 +517,18 @@ function App() {
             </p>
 
             <div className="hero-actions">
-              <button
-                className="primary-btn"
-                onClick={() => openAuth("login")}
-              >
+              <button className="primary-btn" onClick={() => openAuth("login")}>
                 + Report Lost Item
               </button>
-
-              <button
-                className="secondary-btn"
-                onClick={() => openAuth("login")}
-              >
+              <button className="secondary-btn" onClick={() => openAuth("login")}>
                 Report Found Item ↗
               </button>
             </div>
 
             <div className="hero-trust">
               <div className="avatar-stack">
-                <span>S</span>
-                <span>U</span>
-                <span>M</span>
-                <span>+</span>
+                <span>S</span><span>U</span><span>M</span><span>+</span>
               </div>
-
               <p>
                 <strong>Campus community</strong>
                 <br />
@@ -512,7 +537,6 @@ function App() {
             </div>
           </div>
 
-          {/* HERO VISUAL */}
           <div className="hero-visual" data-reveal="right">
             <div className="visual-glow" />
             <div className="orbit orbit-one" />
@@ -521,30 +545,23 @@ function App() {
             <div className="visual-card main-visual-card">
               <div className="visual-card-top">
                 <span>SUMAS COMMUNITY</span>
-                <span className="live-indicator">
-                  ● ONLINE
-                </span>
+                <span className="live-indicator">● ONLINE</span>
               </div>
-
               <div className="visual-object-scene">
                 <div className="object-3d backpack">🎒</div>
                 <div className="object-3d smartphone">📱</div>
                 <div className="object-3d keys">🔑</div>
                 <div className="object-3d book">📚</div>
               </div>
-
               <h3>Belongings reunited.</h3>
               <p>One community. One connection.</p>
-
               <div className="visual-card-bottom">
-                <span>LOST & FOUND</span>
-                <span>SUMAS</span>
+                <span>LOST & FOUND</span><span>SUMAS</span>
               </div>
             </div>
 
             <div className="floating-card floating-top">
               <span className="floating-icon">✓</span>
-
               <div>
                 <strong>Secure reporting</strong>
                 <small>Campus item management</small>
@@ -552,10 +569,7 @@ function App() {
             </div>
 
             <div className="floating-card floating-bottom">
-              <span className="floating-icon blue-icon">
-                ⌕
-              </span>
-
+              <span className="floating-icon blue-icon">⌕</span>
               <div>
                 <strong>Smart search</strong>
                 <small>Find items faster</small>
@@ -564,64 +578,35 @@ function App() {
           </div>
         </section>
 
-        {/* LIVE STATISTICS */}
         <section className="stats-section">
           <div className="stat" data-reveal>
             <span className="stat-icon">⌕</span>
-
             <div>
-              <h2>
-                {stats
-                  ? stats.itemsReported.toLocaleString()
-                  : loading
-                    ? "..."
-                    : "—"}
-              </h2>
+              <h2>{stats ? stats.itemsReported.toLocaleString() : loading ? "..." : "—"}</h2>
               <p>Items reported</p>
             </div>
           </div>
 
           <div className="stat" data-reveal>
             <span className="stat-icon">✓</span>
-
             <div>
-              <h2>
-                {stats
-                  ? stats.itemsRecovered.toLocaleString()
-                  : loading
-                    ? "..."
-                    : "—"}
-              </h2>
+              <h2>{stats ? stats.itemsRecovered.toLocaleString() : loading ? "..." : "—"}</h2>
               <p>Items recovered</p>
             </div>
           </div>
 
           <div className="stat" data-reveal>
             <span className="stat-icon">◎</span>
-
             <div>
-              <h2>
-                {stats
-                  ? stats.activeReports.toLocaleString()
-                  : loading
-                    ? "..."
-                    : "—"}
-              </h2>
+              <h2>{stats ? stats.activeReports.toLocaleString() : loading ? "..." : "—"}</h2>
               <p>Active reports</p>
             </div>
           </div>
 
           <div className="stat" data-reveal>
             <span className="stat-icon">♧</span>
-
             <div>
-              <h2>
-                {stats
-                  ? stats.communityMembers.toLocaleString()
-                  : loading
-                    ? "..."
-                    : "—"}
-              </h2>
+              <h2>{stats ? stats.communityMembers.toLocaleString() : loading ? "..." : "—"}</h2>
               <p>Community members</p>
             </div>
           </div>
@@ -629,38 +614,20 @@ function App() {
           {statsError && (
             <div className="empty-state">
               <p>Statistics could not be loaded.</p>
-
-              <button
-                className="secondary-btn"
-                onClick={() => setRefreshKey((key) => key + 1)}
-              >
+              <button className="secondary-btn" onClick={() => setRefreshKey((key) => key + 1)}>
                 Try again
               </button>
             </div>
           )}
         </section>
 
-        {/* BROWSE ITEMS */}
-        <section
-          className="browse-section"
-          id="browse"
-          data-reveal
-        >
+        <section className="browse-section" id="browse" data-reveal>
           <div className="section-heading">
             <div>
-              <div className="eyebrow">
-                THE COMMUNITY BOARD
-              </div>
-
-              <h2>
-                Explore reported items<span>.</span>
-              </h2>
-
-              <p>
-                Browse belongings recently reported around campus.
-              </p>
+              <div className="eyebrow">THE COMMUNITY BOARD</div>
+              <h2>Explore reported items<span>.</span></h2>
+              <p>Browse belongings recently reported around campus.</p>
             </div>
-
             <button
               className="view-all-btn"
               onClick={() => {
@@ -672,11 +639,9 @@ function App() {
             </button>
           </div>
 
-          {/* SEARCH AND FILTER */}
           <div className="search-panel">
             <div className="search-input">
               <span>⌕</span>
-
               <input
                 type="search"
                 placeholder="Search by item, category or location..."
@@ -690,11 +655,7 @@ function App() {
               {["All", "Lost", "Found"].map((option) => (
                 <button
                   key={option}
-                  className={
-                    filter === option
-                      ? "filter active-filter"
-                      : "filter"
-                  }
+                  className={filter === option ? "filter active-filter" : "filter"}
                   onClick={() => setFilter(option)}
                   aria-pressed={filter === option}
                 >
@@ -704,7 +665,6 @@ function App() {
             </div>
           </div>
 
-          {/* DATABASE ITEM CARDS */}
           <div className="items-grid">
             {loading ? (
               <div className="empty-state">
@@ -717,45 +677,26 @@ function App() {
                 <span>!</span>
                 <h3>Unable to load reports</h3>
                 <p>{itemsError}</p>
-
-                <button
-                  className="secondary-btn"
-                  onClick={() => setRefreshKey((key) => key + 1)}
-                >
+                <button className="secondary-btn" onClick={() => setRefreshKey((key) => key + 1)}>
                   Try again
                 </button>
               </div>
             ) : filteredItems.length > 0 ? (
               filteredItems.map((item) => (
-                <article
-                  className="item-card"
-                  key={item.id}
-                  data-reveal
-                >
+                <article className="item-card" key={item.id} data-reveal>
                   <div className={`item-image ${item.color}`}>
-                    <span className="item-emoji">
-                      {item.icon}
-                    </span>
-
-                    <span
-                      className={`item-type ${item.type.toLowerCase()}`}
-                    >
+                    <span className="item-emoji">{item.icon}</span>
+                    <span className={`item-type ${item.type.toLowerCase()}`}>
                       {item.type}
                     </span>
                   </div>
 
                   <div className="item-details">
-                    <span className="item-category">
-                      {item.category}
-                    </span>
-
+                    <span className="item-category">{item.category}</span>
                     <h3>{item.name}</h3>
-
                     <p>⌖ {item.location}</p>
-
                     <div className="item-footer">
                       <span>{item.date}</span>
-
                       <button
                         aria-label={`Sign in to view ${item.name}`}
                         onClick={() => openAuth("login")}
@@ -769,13 +710,7 @@ function App() {
             ) : (
               <div className="empty-state">
                 <span>⌕</span>
-
-                <h3>
-                  {items.length === 0
-                    ? "No published reports yet"
-                    : "No matching items"}
-                </h3>
-
+                <h3>{items.length === 0 ? "No published reports yet" : "No matching items"}</h3>
                 <p>
                   {items.length === 0
                     ? "Published campus reports will appear here when they become available."
@@ -786,16 +721,8 @@ function App() {
           </div>
         </section>
 
-        {/* HOW IT WORKS */}
-        <section
-          className="how-section"
-          id="how-it-works"
-          data-reveal
-        >
-          <div className="eyebrow">
-            SIMPLE. SECURE. COMMUNITY-DRIVEN.
-          </div>
-
+        <section className="how-section" id="how-it-works" data-reveal>
+          <div className="eyebrow">SIMPLE. SECURE. COMMUNITY-DRIVEN.</div>
           <h2>
             Getting your belongings back
             <br />
@@ -804,81 +731,48 @@ function App() {
 
           <div className="steps-grid">
             <div className="step-card" data-reveal>
-              <span>01</span>
-              <div className="step-icon">⌕</div>
-
+              <span>01</span><div className="step-icon">⌕</div>
               <h3>Search</h3>
-
-              <p>
-                Browse reported belongings and search using
-                relevant details.
-              </p>
+              <p>Browse reported belongings and search using relevant details.</p>
             </div>
-
             <div className="step-card" data-reveal>
-              <span>02</span>
-              <div className="step-icon">↗</div>
-
+              <span>02</span><div className="step-icon">↗</div>
               <h3>Submit a claim</h3>
-
-              <p>
-                Provide identifying information to verify
-                ownership.
-              </p>
+              <p>Provide identifying information to verify ownership.</p>
             </div>
-
             <div className="step-card" data-reveal>
-              <span>03</span>
-              <div className="step-icon">✓</div>
-
+              <span>03</span><div className="step-icon">✓</div>
               <h3>Get reunited</h3>
-
-              <p>
-                Once verified, arrange the safe return of
-                your belongings.
-              </p>
+              <p>Once verified, arrange the safe return of your belongings.</p>
             </div>
           </div>
         </section>
       </main>
 
-      {/* FOOTER */}
       <footer className="footer">
         <a className="brand" href="#home">
           <div className="brand-icon">S</div>
-
           <div>
-            <div className="brand-name">
-              SUMAS<span>.</span>
-            </div>
-
-            <div className="brand-subtitle">
-              LOST & FOUND
-            </div>
+            <div className="brand-name">SUMAS<span>.</span></div>
+            <div className="brand-subtitle">LOST & FOUND</div>
           </div>
         </a>
 
         <p>Reuniting people with what matters.</p>
 
         <div className="footer-developer">
-          <span className="footer-credit-label">
-            DESIGNED AND DEVELOPED BY
-          </span>
+          <span className="footer-credit-label">DESIGNED AND DEVELOPED BY</span>
           <br />
           <strong>OZOAGU CHIEMERIE JAMES</strong>
           <br />
-          <span className="footer-role">
-            Software Developer
-          </span>
+          <span className="footer-role">Software Developer</span>
         </div>
 
         <span className="footer-copyright">
-          © 2026 SUMAS Lost & Found Management System.
-          All rights reserved.
+          © 2026 SUMAS Lost & Found Management System. All rights reserved.
         </span>
       </footer>
 
-      {/* AUTHENTICATION MODAL */}
       {authOpen && (
         <AuthModal
           initialMode={authMode}

@@ -373,3 +373,56 @@
     padding: 28px 22px;
   }
 }
+/* =========================================
+   AUTHENTICATION — MOBILE FIXES
+========================================= */
+
+.auth-overlay {
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+.auth-modal {
+  width: 100%;
+  max-height: calc(100dvh - 30px);
+  overscroll-behavior: contain;
+}
+
+.auth-modal input {
+  min-height: 46px;
+  font-size: 16px;
+}
+
+@media (max-width: 480px) {
+  .auth-overlay {
+    align-items: center;
+  }
+
+  .auth-modal,
+  .auth-modal:has(#auth-fullname) {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    padding: 28px 20px;
+    border-radius: 17px;
+  }
+
+  .auth-modal h2 {
+    font-size: 24px;
+  }
+
+  .auth-subtitle {
+    font-size: 12px;
+  }
+
+  .auth-modal label {
+    font-size: 11px;
+  }
+
+  .auth-submit {
+    min-height: 46px;
+  }
+}
