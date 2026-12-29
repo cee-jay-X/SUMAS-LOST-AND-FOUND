@@ -1972,22 +1972,18 @@ function StudentDashboard({
 
       <div className="student-stats-grid">
         <div className="student-stat-card">
-          <div className="student-stat-icon">R</div>
           <strong>{reports.length}</strong>
           <span>Total reports</span>
         </div>
         <div className="student-stat-card">
-          <div className="student-stat-icon">C</div>
           <strong>{claims.length}</strong>
           <span>Claims submitted</span>
         </div>
         <div className="student-stat-card">
-          <div className="student-stat-icon">OK</div>
           <strong>{recoveredCount}</strong>
           <span>Resolved reports</span>
         </div>
         <div className="student-stat-card">
-          <div className="student-stat-icon">N</div>
           <strong>{unreadCount}</strong>
           <span>Unread notifications</span>
         </div>
