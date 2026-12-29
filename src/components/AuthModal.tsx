@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabaseClient";
 import "./AuthModal.css";
@@ -10,10 +9,31 @@ type AuthModalProps = {
   initialMode: "login" | "signup";
 };
 
+const MATRIC_REGEX = /^SUMAS\/\d{4}\/\d{4}$/;
+
+function normalizeMatricNumber(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function validateMatricNumber(value: string): string {
+  const normalized = normalizeMatricNumber(value);
+  if (!normalized) {
+    return "Matric number is required.";
+  }
+  if (!normalized.startsWith("SUMAS/")) {
+    return "Matric number must start with SUMAS/ (format: SUMAS/YEAR/1234).";
+  }
+  if (!MATRIC_REGEX.test(normalized)) {
+    return "Invalid matric number format. Use SUMAS/YEAR/1234 (e.g. SUMAS/2025/1234).";
+  }
+  return "";
+}
+
 function AuthModal({ onClose, initialMode }: AuthModalProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [fullName, setFullName] = useState("");
   const [matricNumber, setMatricNumber] = useState("");
+  const [matricError, setMatricError] = useState("");
   const [department, setDepartment] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,10 +47,26 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
 
     setError("");
     setMessage("");
+
+    if (mode === "signup") {
+      const normalizedMatric = normalizeMatricNumber(matricNumber);
+      const validationMsg = validateMatricNumber(normalizedMatric);
+      setMatricNumber(normalizedMatric);
+      if (validationMsg) {
+        setMatricError(validationMsg);
+        setError(validationMsg);
+        document.getElementById("auth-matric")?.focus();
+        return;
+      }
+      setMatricError("");
+    }
+
     setLoading(true);
 
     try {
       if (mode === "signup") {
+        const normalizedMatric = normalizeMatricNumber(matricNumber);
+
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -38,7 +74,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
             emailRedirectTo: `${window.location.origin}/`,
             data: {
               full_name: fullName.trim(),
-              matric_number: matricNumber.trim(),
+              matric_number: normalizedMatric,
               department: department.trim(),
             },
           },
@@ -121,7 +157,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
           {mode === "forgot" && "Enter your email to receive a reset link."}
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate={mode === "signup"}>
           {mode === "signup" && (
             <>
               <label htmlFor="auth-fullname">Full name</label>
@@ -139,11 +175,41 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
               <input
                 id="auth-matric"
                 type="text"
-                placeholder="Enter your matric number"
+                placeholder="SUMAS/2025/1234"
                 value={matricNumber}
-                onChange={(e) => setMatricNumber(e.target.value)}
+                aria-invalid={Boolean(matricError)}
+                style={
+                  matricError
+                    ? {
+                        borderColor: "#dc2626",
+                        boxShadow: "0 0 0 2px rgba(220, 38, 38, 0.2)",
+                        backgroundColor: "rgba(220, 38, 38, 0.06)",
+                      }
+                    : undefined
+                }
+                onChange={(e) => {
+                  const next = e.target.value.toUpperCase();
+                  setMatricNumber(next);
+                  if (matricError) {
+                    setMatricError(validateMatricNumber(next));
+                  }
+                }}
+                onBlur={() => setMatricError(validateMatricNumber(matricNumber))}
                 required
               />
+              {matricError && (
+                <div
+                  role="alert"
+                  style={{
+                    color: "#dc2626",
+                    fontSize: "0.82rem",
+                    marginTop: "0.3rem",
+                    marginBottom: "0.5rem",
+                  }}
+                >
+                  {matricError}
+                </div>
+              )}
 
               <label htmlFor="auth-department">Department</label>
               <input
@@ -239,6 +305,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
                   setMode("signup");
                   setError("");
                   setMessage("");
+                  setMatricError("");
                 }}
               >
                 Create one
@@ -255,6 +322,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
                   setMode("login");
                   setError("");
                   setMessage("");
+                  setMatricError("");
                 }}
               >
                 Sign in
