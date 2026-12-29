@@ -1265,7 +1265,14 @@ function StudentDashboard({
       ctx.restore();
     };
 
+    let running = false;
+
     const tick = () => {
+      if (document.hidden) {
+        running = false;
+        rafId = 0;
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
 
       for (const f of fishes) {
@@ -1297,9 +1304,32 @@ function StudentDashboard({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (running || document.hidden) return;
+      running = true;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        running = false;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        onResize();
+        startLoop();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    startLoop();
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      running = false;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
     };
   }, []);
