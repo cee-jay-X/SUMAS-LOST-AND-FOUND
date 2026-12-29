@@ -1364,3 +1364,130 @@
     opacity: 0.45;
   }
 }
+
+/* =========================================================
+   MIDNIGHT BLACK + NAVY GLASS — SPARKLING WATER SPLASH 3D
+========================================================= */
+.student-dashboard {
+  position: relative;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(14, 52, 128, 0.48), transparent 65%),
+    linear-gradient(170deg, #02040a 0%, #06122c 48%, #02050d 100%) !important;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+/* Layer 1: Orbiting + zigzagging sparkling glass splash glints */
+.student-dashboard::before {
+  content: "";
+  position: fixed;
+  inset: -15%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 4px at 18% 26%, rgba(224, 242, 254, 0.85), transparent 100%),
+    radial-gradient(circle 3px at 78% 22%, rgba(125, 211, 252, 0.72), transparent 100%),
+    radial-gradient(circle 5px at 62% 74%, rgba(186, 230, 253, 0.65), transparent 100%),
+    radial-gradient(circle 2.5px at 31% 81%, rgba(255, 255, 255, 0.78), transparent 100%),
+    radial-gradient(ellipse 26% 10% at 45% 42%, rgba(56, 189, 248, 0.14), transparent 72%);
+  opacity: 0.42;
+  filter: blur(0.4px);
+  will-change: transform, opacity;
+  animation: sdGlassSplashOrbit 16s ease-in-out infinite;
+}
+
+/* Layer 2: Random micro-droplet zigzags & specular glass flashes */
+.student-dashboard::after {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 2.5px at 12% 64%, rgba(255, 255, 255, 0.75), transparent 100%),
+    radial-gradient(circle 3.5px at 86% 52%, rgba(56, 189, 248, 0.65), transparent 100%),
+    radial-gradient(circle 2px at 52% 18%, rgba(224, 242, 254, 0.8), transparent 100%),
+    radial-gradient(circle 3px at 71% 88%, rgba(147, 197, 253, 0.6), transparent 100%),
+    radial-gradient(ellipse 18% 7% at 28% 50%, rgba(96, 165, 250, 0.11), transparent 75%);
+  opacity: 0.34;
+  will-change: transform, opacity;
+  animation: sdGlassSplashZigzag 12s steps(1, end) infinite, sdGlassSplashDrift 12s ease-in-out infinite;
+}
+
+.student-main,
+.student-topbar,
+.student-page-content {
+  position: relative;
+  z-index: 1;
+}
+
+.student-sidebar {
+  background: rgba(3, 8, 20, 0.88);
+  border-right-color: rgba(56, 189, 248, 0.18);
+}
+
+.student-topbar {
+  background: rgba(3, 8, 20, 0.76);
+  border-bottom-color: rgba(56, 189, 248, 0.18);
+}
+
+.student-stat-card,
+.student-content-card,
+.student-form {
+  background: rgba(6, 14, 32, 0.68);
+  border-color: rgba(56, 189, 248, 0.22);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+
+.student-preview-banner {
+  background: linear-gradient(90deg, rgba(6, 20, 52, 0.9), rgba(11, 34, 82, 0.86));
+  border-bottom-color: rgba(56, 189, 248, 0.34);
+}
+
+@keyframes sdGlassSplashOrbit {
+  0% {
+    transform: perspective(950px) rotateX(18deg) rotateZ(0deg) translate3d(-2%, -1%, 0) scale(1.02);
+    opacity: 0.34;
+  }
+  33% {
+    transform: perspective(950px) rotateX(24deg) rotateZ(6deg) translate3d(3%, -2%, 28px) scale(1.06);
+    opacity: 0.52;
+  }
+  66% {
+    transform: perspective(950px) rotateX(14deg) rotateZ(-5deg) translate3d(-3%, 3%, 18px) scale(1.04);
+    opacity: 0.4;
+  }
+  100% {
+    transform: perspective(950px) rotateX(18deg) rotateZ(0deg) translate3d(-2%, -1%, 0) scale(1.02);
+    opacity: 0.34;
+  }
+}
+
+@keyframes sdGlassSplashZigzag {
+  0%   { background-position: 0% 0%; }
+  20%  { background-position: 14% -8%; }
+  40%  { background-position: -10% 11%; }
+  60%  { background-position: 18% 6%; }
+  80%  { background-position: -15% -12%; }
+  100% { background-position: 0% 0%; }
+}
+
+@keyframes sdGlassSplashDrift {
+  0%, 100% {
+    transform: perspective(950px) rotateX(20deg) translate3d(0, 0, 0) scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: perspective(950px) rotateX(26deg) translate3d(1.5%, -2%, 24px) scale(1.07);
+    opacity: 0.46;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard::before,
+  .student-dashboard::after {
+    animation: none !important;
+  }
+}
