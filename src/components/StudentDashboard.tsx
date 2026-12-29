@@ -4,11 +4,14 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
 import "./StudentDashboard.css";
+import { VoiceNotePlayer, VoiceNoteRecorder } from "./VoiceNoteControls";
+import { uploadVoiceNote } from "../lib/voiceNotes";
 
 type Section =
   | "Overview"
   | "My Reports"
   | "My Claims"
+  | "Messages"
   | "Notifications"
   | "My Profile";
 
@@ -22,10 +25,11 @@ type Profile = {
 type Report = {
   id: string;
   title: string;
-  category: string | null;
+  category: string;
   report_type: string;
   status: string;
   created_at: string;
+  location: string | null;
 };
 
 type Claim = {
@@ -46,33 +50,101 @@ type Notification = {
 type FoundItem = {
   id: string;
   title: string;
-  description: string | null;
-  category: string | null;
+  description: string;
+  category: string;
   location: string;
-  incident_date: string;
+  incident_date: string | null;
   image_url: string | null;
   created_at: string;
 };
 
-type DashboardData = {
-  reports: number;
-  claims: number;
-  recovered: number;
-  unread: number;
+type MatchItem = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  category: string;
+  report_type: "lost" | "found";
+  location: string | null;
+  image_url: string | null;
+  created_at: string;
+};
+
+type Conversation = {
+  id: string;
+  lost_item_id: string;
+  found_item_id: string;
+  requester_id: string;
+  recipient_id: string;
+  status: "pending" | "active" | "rejected" | "closed";
+  created_at: string;
+  updated_at: string;
+};
+
+type Message = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  message_type?: "text" | "voice";
+  audio_path?: string | null;
+  audio_duration_seconds?: number | null;
+  audio_mime_type?: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+type Friendship = {
+  id: string;
+  user_low_id: string;
+  user_high_id: string;
+  requested_by: string;
+  status: "pending" | "accepted" | "declined" | "removed" | "blocked";
+  blocked_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type DirectMessage = {
+  id: string;
+  friendship_id: string;
+  sender_id: string;
+  body: string;
+  message_type?: "text" | "voice";
+  audio_path?: string | null;
+  audio_duration_seconds?: number | null;
+  audio_mime_type?: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+type PublicItem = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  category: string;
+  report_type: "lost" | "found";
+  location: string | null;
+  image_url: string | null;
+  created_at: string;
 };
 
 type Props = {
   user: User;
   onSignOut: () => void;
   onViewHome: () => void;
+  isPreviewMode?: boolean;
+  onReturnToAdmin?: () => void;
 };
 
-const navigation: { label: Section; icon: string }[] = [
-  { label: "Overview", icon: "⌂" },
-  { label: "My Reports", icon: "▤" },
-  { label: "My Claims", icon: "◇" },
-  { label: "Notifications", icon: "♧" },
-  { label: "My Profile", icon: "◉" },
+const sections: Section[] = [
+  "Overview",
+  "My Reports",
+  "My Claims",
+  "Messages",
+  "Notifications",
+  "My Profile",
 ];
 
 const categories = [
@@ -89,77 +161,1188 @@ const categories = [
   "Other",
 ];
 
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString("en-GB", {
+const formatDate = (value?: string | null) => {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+};
 
-const readableStatus = (value: string) =>
-  value.replaceAll("_", " ");
+const formatTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const statusLabel = (status: string) =>
+  status.replaceAll("_", " ").replace(/\b\w/g, (letter) =>
+    letter.toUpperCase()
+  );
+
+const normalize = (value: string) =>
+  value.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+
+const getMatchScore = (first: MatchItem, second: MatchItem) => {
+  if (first.report_type === second.report_type) return 0;
+  if (first.user_id === second.user_id) return 0;
+
+  let score = 0;
+
+  if (normalize(first.category) === normalize(second.category)) {
+    score += 3;
+  }
+
+  const firstWords = new Set(
+    normalize(`${first.title} ${first.description}`)
+      .split(/\s+/)
+      .filter((word) => word.length > 2)
+  );
+
+  const secondWords = normalize(
+    `${second.title} ${second.description}`
+  )
+    .split(/\s+/)
+    .filter((word) => word.length > 2);
+
+  const overlap = secondWords.filter((word) =>
+    firstWords.has(word)
+  ).length;
+
+  return score + Math.min(overlap, 6);
+};
+
+/* =========================================================
+   FRIENDSHIP AND PRIVATE CHAT HUB
+========================================================= */
+
+function FriendshipHub({
+  user,
+  isPreviewMode,
+}: {
+  user: User;
+  isPreviewMode: boolean;
+}) {
+  const [tab, setTab] = useState<
+    "Discover" | "Requests" | "Friends" | "Chats"
+  >("Discover");
+
+  const [friendships, setFriendships] = useState<Friendship[]>([]);
+  const [publicItems, setPublicItems] = useState<PublicItem[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
+  const [selectedFriendshipId, setSelectedFriendshipId] =
+    useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [chatText, setChatText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [workingId, setWorkingId] = useState<string | null>(null);
+  const [hubError, setHubError] = useState("");
+  const [hubFeedback, setHubFeedback] = useState("");
+
+  const getOtherUserId = (friendship: Friendship) =>
+    friendship.user_low_id === user.id
+      ? friendship.user_high_id
+      : friendship.user_low_id;
+
+  const getName = (id: string) => names[id] || "SUMAS Student";
+
+  const selectedFriendship =
+    friendships.find(
+      (friendship) => friendship.id === selectedFriendshipId
+    ) ?? null;
+
+  const selectedOtherUser = selectedFriendship
+    ? getOtherUserId(selectedFriendship)
+    : null;
+
+  const loadHub = async () => {
+    const [friendshipResult, itemsResult] = await Promise.all([
+      supabase
+        .from("friendships")
+        .select(
+          "id, user_low_id, user_high_id, requested_by, status, blocked_by, created_at, updated_at"
+        )
+        .or(
+          `user_low_id.eq.${user.id},user_high_id.eq.${user.id}`
+        )
+        .order("updated_at", { ascending: false }),
+
+      supabase
+        .from("items")
+        .select(
+          "id, user_id, title, description, category, report_type, location, image_url, created_at"
+        )
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
+
+    if (friendshipResult.error) throw friendshipResult.error;
+    if (itemsResult.error) throw itemsResult.error;
+
+    const friendshipRows =
+      (friendshipResult.data ?? []) as Friendship[];
+
+    const itemRows = (itemsResult.data ?? []) as PublicItem[];
+
+    setFriendships(friendshipRows);
+    setPublicItems(itemRows);
+
+    const ids = new Set<string>();
+
+    friendshipRows.forEach((friendship) => {
+      ids.add(getOtherUserId(friendship));
+    });
+
+    itemRows.forEach((item) => {
+      if (item.user_id !== user.id) ids.add(item.user_id);
+    });
+
+    ids.delete(user.id);
+
+    if (ids.size > 0) {
+      const { data: profileRows, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", Array.from(ids));
+
+      if (!profileError && profileRows) {
+        const nameMap: Record<string, string> = {};
+
+        profileRows.forEach((profile) => {
+          nameMap[profile.id] =
+            profile.full_name || "SUMAS Student";
+        });
+
+        setNames((previous) => ({
+          ...previous,
+          ...nameMap,
+        }));
+      }
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    const load = async () => {
+      try {
+        await loadHub();
+        if (active) setHubError("");
+      } catch (err) {
+        if (active) {
+          setHubError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load student community."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
+
+    const refresh = window.setInterval(() => {
+      if (active) void load();
+    }, 15000);
+
+    return () => {
+      active = false;
+      window.clearInterval(refresh);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
+
+  /* LOAD PRIVATE CHAT MESSAGES */
+
+  useEffect(() => {
+    if (!selectedFriendshipId) return;
+
+    let active = true;
+
+    const refreshMessages = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("direct_messages")
+          .select(
+            "id, friendship_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+          )
+          .eq("friendship_id", selectedFriendshipId)
+          .order("created_at", { ascending: true });
+
+        if (!active) return;
+
+        if (error) {
+          setHubError(error.message);
+        } else {
+          setDirectMessages((data ?? []) as DirectMessage[]);
+        }
+      } catch (err) {
+        if (active) {
+          setHubError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load chat messages."
+          );
+        }
+      } finally {
+        if (active) setChatLoading(false);
+      }
+    };
+
+    void refreshMessages();
+
+    const channel = supabase
+      .channel(`direct-messages-${selectedFriendshipId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "direct_messages",
+          filter: `friendship_id=eq.${selectedFriendshipId}`,
+        },
+        (payload) => {
+          if (!active) return;
+
+          const incoming = payload.new as DirectMessage;
+
+          setDirectMessages((previous) => {
+            if (
+              previous.some(
+                (message) => message.id === incoming.id
+              )
+            ) {
+              return previous;
+            }
+
+            return [...previous, incoming];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [selectedFriendshipId]);
+
+  const sendFriendRequest = async (otherUserId: string) => {
+    if (isPreviewMode || otherUserId === user.id) return;
+
+    setWorkingId(otherUserId);
+    setHubError("");
+    setHubFeedback("");
+
+    try {
+      const low =
+        user.id < otherUserId ? user.id : otherUserId;
+
+      const high =
+        user.id < otherUserId ? otherUserId : user.id;
+
+      const existing = friendships.find(
+        (friendship) =>
+          friendship.user_low_id === low &&
+          friendship.user_high_id === high
+      );
+
+      if (existing) {
+        if (existing.status === "blocked") {
+          throw new Error(
+            "This student cannot receive a request while the block is active."
+          );
+        }
+
+        if (existing.status === "pending") {
+          throw new Error(
+            existing.requested_by === user.id
+              ? "You have already sent this friend request."
+              : "This student has already sent you a friend request."
+          );
+        }
+
+        if (existing.status === "accepted") {
+          throw new Error("You are already friends.");
+        }
+
+        const { error } = await supabase
+          .from("friendships")
+          .update({
+            status: "pending",
+            requested_by: user.id,
+            blocked_by: null,
+          })
+          .eq("id", existing.id);
+
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("friendships")
+          .insert({
+            user_low_id: low,
+            user_high_id: high,
+            requested_by: user.id,
+            status: "pending",
+            blocked_by: null,
+          });
+
+        if (error) throw error;
+      }
+
+      setHubFeedback("Friend request sent.");
+      await loadHub();
+    } catch (err) {
+      setHubError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send friend request."
+      );
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const updateFriendship = async (
+    friendship: Friendship,
+    status: "accepted" | "declined" | "removed" | "blocked"
+  ) => {
+    if (isPreviewMode) return;
+
+    setWorkingId(friendship.id);
+    setHubError("");
+    setHubFeedback("");
+
+    try {
+      const { error } = await supabase
+        .from("friendships")
+        .update({
+          status,
+          blocked_by: status === "blocked" ? user.id : null,
+        })
+        .eq("id", friendship.id);
+
+      if (error) throw error;
+
+      if (
+        selectedFriendshipId === friendship.id &&
+        status !== "accepted"
+      ) {
+        setDirectMessages([]);
+        setChatText("");
+      }
+
+      const feedbackMessages: Record<string, string> = {
+        accepted: "Friend request accepted. You are now connected.",
+        declined: "Friend request declined.",
+        removed:
+          "Friendship removed. Previous chat history is preserved.",
+        blocked:
+          "Student blocked. They cannot message or request you.",
+      };
+
+      setHubFeedback(feedbackMessages[status]);
+      await loadHub();
+    } catch (err) {
+      setHubError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update friendship."
+      );
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const sendDirectMessage = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (
+      isPreviewMode ||
+      !selectedFriendship ||
+      selectedFriendship.status !== "accepted" ||
+      !chatText.trim()
+    ) {
+      return;
+    }
+
+    setWorkingId(selectedFriendship.id);
+    setHubError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .insert({
+          friendship_id: selectedFriendship.id,
+          sender_id: user.id,
+          body: chatText.trim(),
+        })
+        .select(
+          "id, friendship_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+        )
+        .single();
+
+      if (error) throw error;
+
+      setDirectMessages((previous) => {
+        if (previous.some((message) => message.id === data.id)) {
+          return previous;
+        }
+
+        return [...previous, data as DirectMessage];
+      });
+
+      setChatText("");
+    } catch (err) {
+      setHubError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send message."
+      );
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const sendDirectVoiceNote = async (payload: {
+    blob: Blob;
+    durationSeconds: number;
+    mimeType: string;
+  }) => {
+    if (
+      isPreviewMode ||
+      !selectedFriendship ||
+      selectedFriendship.status !== "accepted"
+    ) {
+      return;
+    }
+
+    setWorkingId(selectedFriendship.id);
+    setHubError("");
+
+    try {
+      const { audioPath, mimeType } = await uploadVoiceNote({
+        scope: "direct",
+        threadId: selectedFriendship.id,
+        senderId: user.id,
+        blob: payload.blob,
+        mimeType: payload.mimeType,
+      });
+
+      const { data, error } = await supabase
+        .from("direct_messages")
+        .insert({
+          friendship_id: selectedFriendship.id,
+          sender_id: user.id,
+          body: "Voice note",
+          message_type: "voice",
+          audio_path: audioPath,
+          audio_duration_seconds: payload.durationSeconds,
+          audio_mime_type: mimeType,
+        })
+        .select(
+          "id, friendship_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+        )
+        .single();
+
+      if (error) throw error;
+
+      setDirectMessages((previous) => {
+        if (previous.some((message) => message.id === data.id)) {
+          return previous;
+        }
+
+        return [...previous, data as DirectMessage];
+      });
+    } catch (err) {
+      setHubError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send voice note."
+      );
+      throw err;
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const discoverItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return publicItems.filter((item) => {
+      if (item.user_id === user.id) return false;
+      if (!term) return true;
+
+      return [
+        item.title,
+        item.description,
+        item.category,
+        item.location || "",
+        names[item.user_id] || "SUMAS Student",
+      ].some((value) => value.toLowerCase().includes(term));
+    });
+  }, [publicItems, search, user.id, names]);
+
+  const incomingRequests = friendships.filter(
+    (friendship) =>
+      friendship.status === "pending" &&
+      friendship.requested_by !== user.id
+  );
+
+  const outgoingRequests = friendships.filter(
+    (friendship) =>
+      friendship.status === "pending" &&
+      friendship.requested_by === user.id
+  );
+
+  const acceptedFriends = friendships.filter(
+    (friendship) => friendship.status === "accepted"
+  );
+
+  const chatFriendships = friendships.filter(
+    (friendship) =>
+      friendship.status === "accepted" ||
+      friendship.status === "removed" ||
+      friendship.status === "blocked"
+  );
+
+  const openChat = (friendshipId: string) => {
+    setDirectMessages([]);
+    setChatLoading(true);
+    setSelectedFriendshipId(friendshipId);
+    setTab("Chats");
+  };
+
+  const renderFriendActions = (otherUserId: string) => {
+    const low =
+      user.id < otherUserId ? user.id : otherUserId;
+
+    const high =
+      user.id < otherUserId ? otherUserId : user.id;
+
+    const friendship = friendships.find(
+      (entry) =>
+        entry.user_low_id === low &&
+        entry.user_high_id === high
+    );
+
+    if (!friendship) {
+      return (
+        <button
+          type="button"
+          className="student-primary-button"
+          disabled={isPreviewMode || workingId === otherUserId}
+          onClick={() => void sendFriendRequest(otherUserId)}
+        >
+          {workingId === otherUserId ? "Sending..." : "＋ Add Friend"}
+        </button>
+      );
+    }
+
+    if (friendship.status === "accepted") {
+      return (
+        <button
+          type="button"
+          className="student-secondary-button"
+          onClick={() => openChat(friendship.id)}
+        >
+          Open Chat
+        </button>
+      );
+    }
+
+    if (friendship.status === "pending") {
+      return (
+        <span className="student-hub-status">
+          {friendship.requested_by === user.id
+            ? "Request sent"
+            : "Request received"}
+        </span>
+      );
+    }
+
+    if (friendship.status === "blocked") {
+      return (
+        <span className="student-hub-status">
+          {friendship.blocked_by === user.id
+            ? "You blocked this student"
+            : "Unavailable"}
+        </span>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        className="student-primary-button"
+        disabled={isPreviewMode || workingId === otherUserId}
+        onClick={() => void sendFriendRequest(otherUserId)}
+      >
+        ＋ Add Friend
+      </button>
+    );
+  };
+
+  return (
+    <section className="student-content-card student-hub">
+      <div className="student-card-heading">
+        <div>
+          <h2>Student Community</h2>
+          <p>
+            Connect with other SUMAS students and chat privately
+            after accepting a friend request.
+          </p>
+        </div>
+      </div>
+
+      <div className="student-hub-tabs">
+        {(["Discover", "Requests", "Friends", "Chats"] as const).map(
+          (value) => (
+            <button
+              type="button"
+              key={value}
+              className={`student-hub-tab ${
+                tab === value ? "active" : ""
+              }`}
+              onClick={() => setTab(value)}
+            >
+              {value}
+              {value === "Requests" &&
+                incomingRequests.length > 0 && (
+                  <span>{incomingRequests.length}</span>
+                )}
+            </button>
+          )
+        )}
+      </div>
+
+      {hubError && <div className="student-error">{hubError}</div>}
+      {hubFeedback && (
+        <div className="student-feedback">{hubFeedback}</div>
+      )}
+
+      {loading ? (
+        <div className="student-loader">
+          Loading student community...
+        </div>
+      ) : (
+        <>
+          {tab === "Discover" && (
+            <>
+              <input
+                className="student-hub-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search reports, categories or locations..."
+              />
+
+              {discoverItems.length === 0 ? (
+                <div className="student-empty">
+                  <h3>No public reports found</h3>
+                  <p>Published student reports will appear here.</p>
+                </div>
+              ) : (
+                <div className="student-community-grid">
+                  {discoverItems.map((item) => (
+                    <article
+                      className="student-community-card"
+                      key={item.id}
+                    >
+                      {item.image_url ? (
+                        <img src={item.image_url} alt={item.title} />
+                      ) : (
+                        <div className="student-community-placeholder">
+                          📦
+                        </div>
+                      )}
+
+                      <div className="student-community-body">
+                        <span className="student-found-category">
+                          {item.report_type.toUpperCase()} · {item.category}
+                        </span>
+
+                        <h3>{item.title}</h3>
+                        <p>{item.description}</p>
+
+                        <small>
+                          📍 {item.location || "Location not provided"}
+                        </small>
+                        <small>Posted {formatDate(item.created_at)}</small>
+
+                        <div className="student-community-owner">
+                          <span className="student-chat-avatar">S</span>
+                          <span>{getName(item.user_id)}</span>
+                        </div>
+
+                        {renderFriendActions(item.user_id)}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tab === "Requests" && (
+            <div className="student-hub-content">
+              <h3>Incoming requests</h3>
+
+              {incomingRequests.length === 0 ? (
+                <div className="student-empty">
+                  <p>No incoming friend requests.</p>
+                </div>
+              ) : (
+                incomingRequests.map((friendship) => {
+                  const otherId = getOtherUserId(friendship);
+
+                  return (
+                    <div className="student-hub-row" key={friendship.id}>
+                      <div>
+                        <strong>{getName(otherId)}</strong>
+                        <small>Wants to connect with you</small>
+                      </div>
+
+                      <div className="student-hub-actions">
+                        <button
+                          type="button"
+                          className="student-primary-button"
+                          disabled={
+                            isPreviewMode || workingId === friendship.id
+                          }
+                          onClick={() =>
+                            void updateFriendship(friendship, "accepted")
+                          }
+                        >
+                          Accept
+                        </button>
+
+                        <button
+                          type="button"
+                          className="student-secondary-button"
+                          disabled={
+                            isPreviewMode || workingId === friendship.id
+                          }
+                          onClick={() =>
+                            void updateFriendship(friendship, "declined")
+                          }
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              <h3>Sent requests</h3>
+
+              {outgoingRequests.length === 0 ? (
+                <p className="student-hub-muted">No outgoing requests.</p>
+              ) : (
+                outgoingRequests.map((friendship) => (
+                  <div className="student-hub-row" key={friendship.id}>
+                    <div>
+                      <strong>
+                        {getName(getOtherUserId(friendship))}
+                      </strong>
+                      <small>Waiting for acceptance</small>
+                    </div>
+                    <span className="student-hub-status">Pending</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === "Friends" && (
+            <div className="student-hub-content">
+              {acceptedFriends.length === 0 ? (
+                <div className="student-empty">
+                  <h3>No friends yet</h3>
+                  <p>
+                    Find students in Discover and send a friend request.
+                  </p>
+                </div>
+              ) : (
+                acceptedFriends.map((friendship) => {
+                  const otherId = getOtherUserId(friendship);
+
+                  return (
+                    <div className="student-hub-row" key={friendship.id}>
+                      <div>
+                        <strong>{getName(otherId)}</strong>
+                        <small>Connected SUMAS student</small>
+                      </div>
+
+                      <div className="student-hub-actions">
+                        <button
+                          type="button"
+                          className="student-primary-button"
+                          onClick={() => openChat(friendship.id)}
+                        >
+                          Message
+                        </button>
+
+                        <button
+                          type="button"
+                          className="student-secondary-button"
+                          disabled={
+                            isPreviewMode || workingId === friendship.id
+                          }
+                          onClick={() =>
+                            void updateFriendship(friendship, "removed")
+                          }
+                        >
+                          Unfriend
+                        </button>
+
+                        <button
+                          type="button"
+                          className="student-danger-button"
+                          disabled={
+                            isPreviewMode || workingId === friendship.id
+                          }
+                          onClick={() =>
+                            void updateFriendship(friendship, "blocked")
+                          }
+                        >
+                          Block
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              <h3>Blocked students</h3>
+
+              {friendships
+                .filter(
+                  (friendship) =>
+                    friendship.status === "blocked" &&
+                    friendship.blocked_by === user.id
+                )
+                .map((friendship) => (
+                  <div className="student-hub-row" key={friendship.id}>
+                    <div>
+                      <strong>
+                        {getName(getOtherUserId(friendship))}
+                      </strong>
+                      <small>Blocked by you</small>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="student-secondary-button"
+                      disabled={
+                        isPreviewMode || workingId === friendship.id
+                      }
+                      onClick={() =>
+                        void updateFriendship(friendship, "removed")
+                      }
+                    >
+                      Unblock
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+
+          {tab === "Chats" && (
+            <div className="student-hub-chat">
+              <div className="student-hub-chat-list">
+                {chatFriendships.length === 0 ? (
+                  <div className="student-empty">
+                    <p>Accept a friend request to start chatting.</p>
+                  </div>
+                ) : (
+                  chatFriendships.map((friendship) => (
+                    <button
+                      type="button"
+                      key={friendship.id}
+                      className={`student-hub-chat-person ${
+                        selectedFriendshipId === friendship.id
+                          ? "active"
+                          : ""
+                      }`}
+                      onClick={() => {
+                        setDirectMessages([]);
+                        setChatLoading(true);
+                        setSelectedFriendshipId(friendship.id);
+                      }}
+                    >
+                      <span className="student-chat-avatar">S</span>
+                      <span>
+                        <strong>
+                          {getName(getOtherUserId(friendship))}
+                        </strong>
+                        <small>
+                          {friendship.status === "accepted"
+                            ? "Open private conversation"
+                            : "Previous conversation"}
+                        </small>
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="student-hub-chat-window">
+                {!selectedFriendship ? (
+                  <div className="student-chat-placeholder">
+                    <span>💬</span>
+                    <h3>Select a friend</h3>
+                    <p>Your private conversation will appear here.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="student-chat-header">
+                      <div>
+                        <strong>
+                          {getName(selectedOtherUser || "")}
+                        </strong>
+                        <small>Private student conversation</small>
+                      </div>
+
+                      <span className="student-hub-status">
+                        {selectedFriendship.status === "accepted"
+                          ? "Connected"
+                          : "Inactive"}
+                      </span>
+                    </div>
+
+                    <div className="student-chat-messages">
+                      {chatLoading ? (
+                        <div className="student-loader">
+                          Loading messages...
+                        </div>
+                      ) : directMessages.length === 0 ? (
+                        <div className="student-chat-placeholder">
+                          <span>👋</span>
+                          <h3>
+                            {selectedFriendship.status === "accepted"
+                              ? "Start the conversation"
+                              : "No previous messages"}
+                          </h3>
+                          <p>
+                            {selectedFriendship.status === "accepted"
+                              ? "Send your first private message."
+                              : "This conversation is no longer active."}
+                          </p>
+                        </div>
+                      ) : (
+                        directMessages.map((message) => (
+                          <div
+                            key={message.id}
+                            className={`student-chat-bubble ${
+                              message.sender_id === user.id
+                                ? "sent"
+                                : "received"
+                            }`}
+                          >
+                            {message.message_type === "voice" && message.audio_path ? (
+                              <VoiceNotePlayer
+                                audioPath={message.audio_path}
+                                durationSeconds={message.audio_duration_seconds}
+                              />
+                            ) : (
+                              <p>{message.body}</p>
+                            )}
+                            <small>{formatTime(message.created_at)}</small>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {selectedFriendship.status === "accepted" ? (
+                      <form
+                        className="student-chat-compose"
+                        onSubmit={sendDirectMessage}
+                      >
+                        <textarea
+                          value={chatText}
+                          onChange={(event) =>
+                            setChatText(event.target.value)
+                          }
+                          placeholder="Write a private message..."
+                          rows={2}
+                          maxLength={4000}
+                          disabled={
+                            isPreviewMode || Boolean(workingId)
+                          }
+                        />
+
+                        <button
+                          type="submit"
+                          className="student-primary-button"
+                          disabled={
+                            isPreviewMode ||
+                            Boolean(workingId) ||
+                            !chatText.trim()
+                          }
+                        >
+                          {workingId === selectedFriendship.id
+                            ? "Sending..."
+                            : "Send"}
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="student-chat-notice">
+                        This friendship is no longer active. Previous
+                        messages are preserved, but new messages cannot
+                        be sent.
+                      </div>
+                    )}
+
+                    <div className="student-hub-chat-controls">
+                      {selectedFriendship.status === "accepted" && (
+                        <>
+                          <VoiceNoteRecorder disabled={workingId === selectedFriendship.id} isPreviewMode={isPreviewMode} onSendVoiceNote={sendDirectVoiceNote} onPreviewBlocked={(msg) => setHubError(msg)} />
+                          <button
+                            type="button"
+                            className="student-secondary-button"
+                            disabled={
+                              isPreviewMode ||
+                              workingId === selectedFriendship.id
+                            }
+                            onClick={() =>
+                              void updateFriendship(
+                                selectedFriendship,
+                                "removed"
+                              )
+                            }
+                          >
+                            Unfriend
+                          </button>
+
+                          <button
+                            type="button"
+                            className="student-danger-button"
+                            disabled={
+                              isPreviewMode ||
+                              workingId === selectedFriendship.id
+                            }
+                            onClick={() =>
+                              void updateFriendship(
+                                selectedFriendship,
+                                "blocked"
+                              )
+                            }
+                          >
+                            Block student
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {isPreviewMode && (
+        <p className="student-feedback">
+          Preview mode: friendship and messaging actions are disabled.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/* =========================================================
+   MAIN STUDENT DASHBOARD
+========================================================= */
 
 function StudentDashboard({
   user,
   onSignOut,
   onViewHome,
+  isPreviewMode = false,
+  onReturnToAdmin,
 }: Props) {
-  const [section, setSection] = useState<Section>("Overview");
+  const [activeSection, setActiveSection] =
+    useState<Section>("Overview");
+
   const [profile, setProfile] = useState<Profile | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifications, setNotifications] =
+    useState<Notification[]>([]);
   const [foundItems, setFoundItems] = useState<FoundItem[]>([]);
 
-  const [stats, setStats] = useState<DashboardData>({
-    reports: 0,
-    claims: 0,
-    recovered: 0,
-    unread: 0,
-  });
-
   const [loading, setLoading] = useState(true);
+  const [foundLoading, setFoundLoading] = useState(false);
+  const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  const [showReportForm, setShowReportForm] = useState(false);
-  const [reportType, setReportType] = useState<"lost" | "found">("lost");
   const [reportTitle, setReportTitle] = useState("");
-  const [reportCategory, setReportCategory] = useState("Electronics");
   const [reportDescription, setReportDescription] = useState("");
+  const [reportCategory, setReportCategory] =
+    useState("Electronics");
+  const [reportType, setReportType] =
+    useState<"lost" | "found">("lost");
   const [reportLocation, setReportLocation] = useState("");
-  const [reportDate, setReportDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [incidentDate, setIncidentDate] = useState("");
   const [reportImage, setReportImage] = useState<File | null>(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
-  const [reportMessage, setReportMessage] = useState("");
 
-  const [searchText, setSearchText] = useState("");
-  const [searchCategory, setSearchCategory] = useState("All");
-  const [searchLocation, setSearchLocation] = useState("");
-  const [selectedItem, setSelectedItem] = useState<FoundItem | null>(null);
+  const [selectedItem, setSelectedItem] =
+    useState<FoundItem | null>(null);
   const [claimDescription, setClaimDescription] = useState("");
   const [claimEvidence, setClaimEvidence] = useState("");
   const [claimSubmitting, setClaimSubmitting] = useState(false);
-  const [claimMessage, setClaimMessage] = useState("");
+  const [showClaimForm, setShowClaimForm] = useState(false);
 
-  const [itemsLoading, setItemsLoading] = useState(false);
-  const [itemsError, setItemsError] = useState("");
+  const [matchItems, setMatchItems] = useState<MatchItem[]>([]);
+  const [conversations, setConversations] =
+    useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [selectedConversationId, setSelectedConversationId] =
+    useState<string | null>(null);
+  const [messageText, setMessageText] = useState("");
+  const [messageLoading, setMessageLoading] = useState(false);
+  const [conversationLoading, setConversationLoading] =
+    useState(false);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [requestingConversation, setRequestingConversation] =
+    useState<string | null>(null);
 
-  const displayName =
-    profile?.full_name ||
-    user.user_metadata?.full_name ||
-    user.email?.split("@")[0] ||
-    "Student";
+  const selectedConversation =
+    conversations.find(
+      (conversation) => conversation.id === selectedConversationId
+    ) ?? null;
+
+  const itemMap = useMemo(
+    () => new Map(matchItems.map((item) => [item.id, item])),
+    [matchItems]
+  );
+
+  /* LOAD STUDENT ACCOUNT DATA */
 
   useEffect(() => {
     let active = true;
 
     const loadStudentData = async () => {
-      setLoading(true);
-      setError("");
-
       try {
         const [
           profileResult,
@@ -175,7 +1358,9 @@ function StudentDashboard({
 
           supabase
             .from("items")
-            .select("id, title, category, report_type, status, created_at")
+            .select(
+              "id, title, category, report_type, status, created_at, location"
+            )
             .eq("user_id", user.id)
             .order("created_at", { ascending: false }),
 
@@ -192,62 +1377,50 @@ function StudentDashboard({
             .order("created_at", { ascending: false }),
         ]);
 
+        if (!active) return;
+
         if (profileResult.error) throw profileResult.error;
         if (reportsResult.error) throw reportsResult.error;
         if (claimsResult.error) throw claimsResult.error;
-        if (notificationsResult.error) throw notificationsResult.error;
+        if (notificationsResult.error) {
+          throw notificationsResult.error;
+        }
 
-        if (!active) return;
-
-        const studentReports = (reportsResult.data ?? []) as Report[];
-        const studentClaims = (claimsResult.data ?? []) as Claim[];
-        const studentNotifications =
-          (notificationsResult.data ?? []) as Notification[];
-
-        setProfile(profileResult.data as Profile | null);
-        setReports(studentReports);
-        setClaims(studentClaims);
-        setNotifications(studentNotifications);
-
-        setStats({
-          reports: studentReports.length,
-          claims: studentClaims.length,
-          recovered: studentReports.filter(
-            (item) => item.status === "returned"
-          ).length,
-          unread: studentNotifications.filter(
-            (item) => !item.is_read
-          ).length,
-        });
-      } catch (err) {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load your dashboard."
+        setProfile(profileResult.data);
+        setReports((reportsResult.data ?? []) as Report[]);
+        setClaims((claimsResult.data ?? []) as Claim[]);
+        setNotifications(
+          (notificationsResult.data ?? []) as Notification[]
         );
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load your dashboard."
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
     };
 
-    loadStudentData();
+    void loadStudentData();
 
     return () => {
       active = false;
     };
-  }, [user.id, refreshKey]);
+  }, [user.id]);
+
+  /* LOAD FOUND ITEMS */
 
   useEffect(() => {
-    if (section !== "My Claims") return;
+    if (activeSection !== "My Claims") return;
 
     let active = true;
 
     const loadFoundItems = async () => {
-      setItemsLoading(true);
-      setItemsError("");
-
-      const { data, error: queryError } = await supabase
+      const { data, error: fetchError } = await supabase
         .from("items")
         .select(
           "id, title, description, category, location, incident_date, image_url, created_at"
@@ -258,82 +1431,314 @@ function StudentDashboard({
 
       if (!active) return;
 
-      if (queryError) {
-        setItemsError(queryError.message);
-        setFoundItems([]);
+      if (fetchError) {
+        setError(fetchError.message);
       } else {
         setFoundItems((data ?? []) as FoundItem[]);
       }
 
-      setItemsLoading(false);
+      setFoundLoading(false);
     };
 
-    loadFoundItems();
+    void loadFoundItems();
 
     return () => {
       active = false;
     };
-  }, [section, refreshKey]);
+  }, [activeSection]);
 
-  const filteredItems = useMemo(() => {
-    const search = searchText.trim().toLowerCase();
-    const location = searchLocation.trim().toLowerCase();
+  /* LOAD ITEM-SPECIFIC CONVERSATIONS */
 
-    return foundItems.filter((item) => {
-      const matchesSearch =
-        !search ||
-        item.title.toLowerCase().includes(search) ||
-        (item.description ?? "").toLowerCase().includes(search) ||
-        item.location.toLowerCase().includes(search);
+  useEffect(() => {
+    if (activeSection !== "Messages") return;
 
-      const matchesCategory =
-        searchCategory === "All" ||
-        item.category === searchCategory;
+    let active = true;
 
-      const matchesLocation =
-        !location || item.location.toLowerCase().includes(location);
+    const loadMessagingData = async () => {
+      try {
+        const [itemsResult, conversationsResult] =
+          await Promise.all([
+            supabase
+              .from("items")
+              .select(
+                "id, user_id, title, description, category, report_type, location, image_url, created_at"
+              )
+              .eq("status", "published"),
 
-      return matchesSearch && matchesCategory && matchesLocation;
-    });
-  }, [foundItems, searchText, searchCategory, searchLocation]);
+            supabase
+              .from("conversations")
+              .select(
+                "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+              )
+              .or(
+                `requester_id.eq.${user.id},recipient_id.eq.${user.id}`
+              )
+              .order("updated_at", { ascending: false }),
+          ]);
 
-  const openSection = (nextSection: Section) => {
-    setSection(nextSection);
-    setSelectedItem(null);
-    setClaimMessage("");
-  };
+        if (!active) return;
 
-  const resetReportForm = () => {
+        if (itemsResult.error) throw itemsResult.error;
+        if (conversationsResult.error) {
+          throw conversationsResult.error;
+        }
+
+        setMatchItems((itemsResult.data ?? []) as MatchItem[]);
+
+        setConversations(
+          (conversationsResult.data ?? []) as Conversation[]
+        );
+
+        if (
+          selectedConversationId &&
+          !(conversationsResult.data ?? []).some(
+            (conversation) =>
+              conversation.id === selectedConversationId
+          )
+        ) {
+          setSelectedConversationId(null);
+          setMessages([]);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load your messages."
+          );
+        }
+      } finally {
+        if (active) setConversationLoading(false);
+      }
+    };
+
+    void loadMessagingData();
+
+    const channel = supabase
+      .channel(`conversations-list-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversations",
+        },
+        () => {
+          if (active) void loadMessagingData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, user.id, selectedConversationId]);
+
+  /* LOAD ITEM CONVERSATION MESSAGES */
+
+  useEffect(() => {
+    if (
+      !selectedConversationId ||
+      activeSection !== "Messages"
+    ) {
+      return;
+    }
+
+    let active = true;
+
+    const refreshMessages = async () => {
+      const { data, error: fetchError } = await supabase
+        .from("messages")
+        .select(
+          "id, conversation_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+        )
+        .eq("conversation_id", selectedConversationId)
+        .order("created_at", { ascending: true });
+
+      if (!active) return;
+
+      if (fetchError) {
+        setError(fetchError.message);
+      } else {
+        setMessages((data ?? []) as Message[]);
+      }
+
+      setMessageLoading(false);
+    };
+
+    void refreshMessages();
+
+    const channel = supabase
+      .channel(`conversation-messages-${selectedConversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${selectedConversationId}`,
+        },
+        (payload) => {
+          if (!active) return;
+
+          const newMessage = payload.new as Message;
+
+          setMessages((previous) => {
+            if (
+              previous.some(
+                (message) => message.id === newMessage.id
+              )
+            ) {
+              return previous;
+            }
+
+            return [...previous, newMessage];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [selectedConversationId, activeSection]);
+
+  const unreadCount = notifications.filter(
+    (notification) => !notification.is_read
+  ).length;
+
+  const recoveredCount = reports.filter(
+    (report) =>
+      report.status === "recovered" ||
+      report.status === "resolved" ||
+      report.status === "returned"
+  ).length;
+
+  const filteredFoundItems = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+    if (!search) return foundItems;
+
+    return foundItems.filter((item) =>
+      [
+        item.title,
+        item.description,
+        item.category,
+        item.location,
+      ].some((value) => value?.toLowerCase().includes(search))
+    );
+  }, [foundItems, searchTerm]);
+
+  /* POSSIBLE LOST AND FOUND MATCHES */
+
+  const possibleMatches = useMemo(() => {
+    const ownItems = matchItems.filter(
+      (item) => item.user_id === user.id
+    );
+
+    const otherItems = matchItems.filter(
+      (item) => item.user_id !== user.id
+    );
+
+    const results: {
+      ownItem: MatchItem;
+      otherItem: MatchItem;
+      score: number;
+      lostItemId: string;
+      foundItemId: string;
+    }[] = [];
+
+    for (const ownItem of ownItems) {
+      for (const otherItem of otherItems) {
+        const score = getMatchScore(ownItem, otherItem);
+        if (score < 3) continue;
+
+        const lostItem =
+          ownItem.report_type === "lost" ? ownItem : otherItem;
+
+        const foundItem =
+          ownItem.report_type === "found" ? ownItem : otherItem;
+
+        const alreadyExists = conversations.some(
+          (conversation) =>
+            conversation.lost_item_id === lostItem.id &&
+            conversation.found_item_id === foundItem.id
+        );
+
+        if (!alreadyExists) {
+          results.push({
+            ownItem,
+            otherItem,
+            score,
+            lostItemId: lostItem.id,
+            foundItemId: foundItem.id,
+          });
+        }
+      }
+    }
+
+    return results.sort((a, b) => b.score - a.score).slice(0, 12);
+  }, [matchItems, user.id, conversations]);
+
+  /* REPORT FORM */
+
+  const resetReportFields = () => {
     setReportTitle("");
-    setReportCategory("Electronics");
     setReportDescription("");
+    setReportCategory("Electronics");
+    setReportType("lost");
     setReportLocation("");
-    setReportDate(new Date().toISOString().slice(0, 10));
+    setIncidentDate("");
     setReportImage(null);
-    setReportMessage("");
-    setShowReportForm(false);
   };
 
-  const submitReport = async (event: FormEvent<HTMLFormElement>) => {
+  const submitReport = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
+
+    if (isPreviewMode) {
+      setFeedback("Report submission is disabled in Student Preview.");
+      return;
+    }
+
+    if (
+      !reportTitle.trim() ||
+      !reportDescription.trim() ||
+      !reportLocation.trim()
+    ) {
+      setFeedback("Please complete all required fields.");
+      return;
+    }
+
+    if (reportImage && reportImage.size > 5 * 1024 * 1024) {
+      setFeedback("Your image must be smaller than 5 MB.");
+      return;
+    }
+
     setReportSubmitting(true);
-    setReportMessage("");
+    setFeedback("");
+    setError("");
 
     try {
       let imageUrl: string | null = null;
 
       if (reportImage) {
-        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+        const extension = reportImage.name
+          .split(".")
+          .pop()
+          ?.toLowerCase();
 
-        if (!allowedTypes.includes(reportImage.type)) {
-          throw new Error("Please upload a JPG, PNG or WEBP image.");
+        if (
+          !["jpg", "jpeg", "png", "webp"].includes(extension ?? "")
+        ) {
+          throw new Error(
+            "Only JPG, PNG, and WEBP images are allowed."
+          );
         }
 
-        if (reportImage.size > 5 * 1024 * 1024) {
-          throw new Error("Your image must be smaller than 5 MB.");
-        }
-
-        const extension = reportImage.name.split(".").pop()?.toLowerCase() || "jpg";
         const filePath = `${user.id}/${Date.now()}.${extension}`;
 
         const { error: uploadError } = await supabase.storage
@@ -341,745 +1746,1467 @@ function StudentDashboard({
           .upload(filePath, reportImage, {
             cacheControl: "3600",
             upsert: false,
-            contentType: reportImage.type,
           });
 
         if (uploadError) throw uploadError;
 
-        const { data: publicImage } = supabase.storage
+        const { data: publicUrlData } = supabase.storage
           .from("item-images")
           .getPublicUrl(filePath);
 
-        imageUrl = publicImage.publicUrl;
+        imageUrl = publicUrlData.publicUrl;
       }
 
-      const { error: insertError } = await supabase.from("items").insert({
-        user_id: user.id,
-        title: reportTitle.trim(),
-        description: reportDescription.trim(),
-        category: reportCategory,
-        location: reportLocation.trim(),
-        report_type: reportType,
-        incident_date: reportDate,
-        image_url: imageUrl,
-        status: "pending_review",
-      });
+      const { data, error: insertError } = await supabase
+        .from("items")
+        .insert({
+          user_id: user.id,
+          title: reportTitle.trim(),
+          description: reportDescription.trim(),
+          category: reportCategory,
+          report_type: reportType,
+          location: reportLocation.trim(),
+          incident_date: incidentDate || null,
+          image_url: imageUrl,
+          status: "pending_review",
+        })
+        .select(
+          "id, title, category, report_type, status, created_at, location"
+        )
+        .single();
 
       if (insertError) throw insertError;
 
-      setReportMessage(
-        "Your report has been submitted and is awaiting administrator review."
-      );
-      resetReportForm();
-      setRefreshKey((value) => value + 1);
+      setReports((previous) => [data as Report, ...previous]);
+
+      resetReportFields();
+      setFeedback("Your report has been submitted successfully.");
+      setActiveSection("My Reports");
     } catch (err) {
-      setReportMessage(
-        err instanceof Error ? err.message : "Unable to submit your report."
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit your report."
       );
     } finally {
       setReportSubmitting(false);
     }
   };
 
-  const submitClaim = async (event: FormEvent<HTMLFormElement>) => {
+  /* CLAIM FORM */
+
+  const submitClaim = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
-    if (!selectedItem) return;
+    if (isPreviewMode) {
+      setFeedback("Claim submission is disabled in Student Preview.");
+      return;
+    }
+
+    if (!selectedItem || !claimDescription.trim()) {
+      setFeedback("Please describe why this item belongs to you.");
+      return;
+    }
 
     setClaimSubmitting(true);
-    setClaimMessage("");
+    setFeedback("");
+    setError("");
 
     try {
-      const { error: insertError } = await supabase.from("claims").insert({
-        item_id: selectedItem.id,
-        claimant_id: user.id,
-        claim_description: claimDescription.trim(),
-        private_evidence: claimEvidence.trim(),
-        status: "pending",
-      });
+      const { data, error: insertError } = await supabase
+        .from("claims")
+        .insert({
+          item_id: selectedItem.id,
+          claimant_id: user.id,
+          claim_description: claimDescription.trim(),
+          private_evidence: claimEvidence.trim() || null,
+          status: "pending",
+        })
+        .select("id, item_id, status, created_at")
+        .single();
 
       if (insertError) throw insertError;
 
-      setClaimMessage("Your claim has been submitted for review.");
+      setClaims((previous) => [data as Claim, ...previous]);
+
+      setSelectedItem(null);
+      setShowClaimForm(false);
       setClaimDescription("");
       setClaimEvidence("");
-      setSelectedItem(null);
-      setRefreshKey((value) => value + 1);
+      setFeedback("Your claim has been submitted successfully.");
+      setActiveSection("My Claims");
     } catch (err) {
-      setClaimMessage(
-        err instanceof Error ? err.message : "Unable to submit your claim."
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit your claim."
       );
     } finally {
       setClaimSubmitting(false);
     }
   };
 
+  /* NOTIFICATIONS */
+
+  const markNotificationRead = async (notificationId: string) => {
+    if (isPreviewMode) return;
+
+    const { error: updateError } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", notificationId)
+      .eq("user_id", user.id);
+
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        notification.id === notificationId
+          ? { ...notification, is_read: true }
+          : notification
+      )
+    );
+  };
+
+  /* ITEM CONVERSATION REQUEST */
+
+  const requestConversation = async (match: {
+    lostItemId: string;
+    foundItemId: string;
+    otherUserId: string;
+  }) => {
+    if (isPreviewMode) return;
+
+    const key = match.lostItemId + match.foundItemId;
+
+    setRequestingConversation(key);
+    setError("");
+    setFeedback("");
+
+    try {
+      const { data: existing, error: existingError } =
+        await supabase
+          .from("conversations")
+          .select(
+            "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+          )
+          .eq("lost_item_id", match.lostItemId)
+          .eq("found_item_id", match.foundItemId)
+          .maybeSingle();
+
+      if (existingError) throw existingError;
+
+      if (existing) {
+        setConversations((previous) => [
+          existing as Conversation,
+          ...previous.filter((item) => item.id !== existing.id),
+        ]);
+
+        setMessages([]);
+        setMessageLoading(true);
+        setSelectedConversationId(existing.id);
+        setFeedback("This conversation already exists.");
+        return;
+      }
+
+      const { data, error: insertError } = await supabase
+        .from("conversations")
+        .insert({
+          lost_item_id: match.lostItemId,
+          found_item_id: match.foundItemId,
+          requester_id: user.id,
+          recipient_id: match.otherUserId,
+          status: "pending",
+        })
+        .select(
+          "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+        )
+        .single();
+
+      if (insertError) throw insertError;
+
+      const newConversation = data as Conversation;
+
+      setConversations((previous) => [
+        newConversation,
+        ...previous,
+      ]);
+
+      setMessages([]);
+      setMessageLoading(true);
+      setSelectedConversationId(newConversation.id);
+      setFeedback("Conversation request sent.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send the conversation request."
+      );
+    } finally {
+      setRequestingConversation(null);
+    }
+  };
+
+  /* UPDATE ITEM CONVERSATION STATUS */
+
+  const updateConversationStatus = async (
+    conversation: Conversation,
+    status: "active" | "rejected" | "closed"
+  ) => {
+    if (isPreviewMode) return;
+
+    setError("");
+    setFeedback("");
+
+    const { data, error: updateError } = await supabase
+      .from("conversations")
+      .update({
+        status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", conversation.id)
+      .select(
+        "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+      )
+      .single();
+
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+
+    setConversations((previous) =>
+      previous.map((item) =>
+        item.id === conversation.id
+          ? (data as Conversation)
+          : item
+      )
+    );
+
+    setFeedback(
+      status === "active"
+        ? "Conversation accepted. You can now exchange messages."
+        : status === "rejected"
+          ? "Conversation request rejected."
+          : "Conversation closed."
+    );
+  };
+
+  /* SEND ITEM CONVERSATION MESSAGE */
+
+  const sendMessage = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (isPreviewMode || !selectedConversation) return;
+    if (selectedConversation.status !== "active") return;
+    if (!messageText.trim()) return;
+
+    setSendingMessage(true);
+    setError("");
+
+    try {
+      const { data, error: insertError } = await supabase
+        .from("messages")
+        .insert({
+          conversation_id: selectedConversation.id,
+          sender_id: user.id,
+          body: messageText.trim(),
+        })
+        .select(
+          "id, conversation_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+        )
+        .single();
+
+      if (insertError) throw insertError;
+
+      setMessages((previous) => {
+        if (previous.some((message) => message.id === data.id)) {
+          return previous;
+        }
+
+        return [...previous, data as Message];
+      });
+
+      setMessageText("");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send your message."
+      );
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  const sendItemVoiceNote = async (payload: {
+    blob: Blob;
+    durationSeconds: number;
+    mimeType: string;
+  }) => {
+    if (isPreviewMode || !selectedConversation) return;
+    if (selectedConversation.status !== "active") return;
+
+    setSendingMessage(true);
+    setError("");
+
+    try {
+      const { audioPath, mimeType } = await uploadVoiceNote({
+        scope: "conversations",
+        threadId: selectedConversation.id,
+        senderId: user.id,
+        blob: payload.blob,
+        mimeType: payload.mimeType,
+      });
+
+      const { data, error: insertError } = await supabase
+        .from("messages")
+        .insert({
+          conversation_id: selectedConversation.id,
+          sender_id: user.id,
+          body: "Voice note",
+          message_type: "voice",
+          audio_path: audioPath,
+          audio_duration_seconds: payload.durationSeconds,
+          audio_mime_type: mimeType,
+        })
+        .select(
+          "id, conversation_id, sender_id, body, message_type, audio_path, audio_duration_seconds, audio_mime_type, created_at, read_at"
+        )
+        .single();
+
+      if (insertError) throw insertError;
+
+      setMessages((previous) => {
+        if (previous.some((message) => message.id === data.id)) {
+          return previous;
+        }
+
+        return [...previous, data as Message];
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send your voice note."
+      );
+      throw err;
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  /* REPORT FORM UI */
+
+  const renderReportForm = () => (
+    <form className="student-form" onSubmit={submitReport}>
+      <div className="student-form-heading">
+        <div>
+          <h3>Submit an item report</h3>
+          <p>
+            Provide accurate information to help locate the item.
+          </p>
+        </div>
+      </div>
+
+      <div className="student-choice-row">
+        <button
+          type="button"
+          className={`student-choice ${
+            reportType === "lost" ? "active" : ""
+          }`}
+          onClick={() => setReportType("lost")}
+        >
+          I lost an item
+        </button>
+
+        <button
+          type="button"
+          className={`student-choice ${
+            reportType === "found" ? "active" : ""
+          }`}
+          onClick={() => setReportType("found")}
+        >
+          I found an item
+        </button>
+      </div>
+
+      <div className="student-form-grid">
+        <label className="student-form-field">
+          Item name *
+          <input
+            value={reportTitle}
+            onChange={(event) => setReportTitle(event.target.value)}
+            placeholder="e.g. Black HP laptop"
+            required
+            disabled={isPreviewMode}
+          />
+        </label>
+
+        <label className="student-form-field">
+          Category *
+          <select
+            value={reportCategory}
+            onChange={(event) => setReportCategory(event.target.value)}
+            disabled={isPreviewMode}
+          >
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="student-form-field">
+          Location *
+          <input
+            value={reportLocation}
+            onChange={(event) => setReportLocation(event.target.value)}
+            placeholder="Where was it lost or found?"
+            required
+            disabled={isPreviewMode}
+          />
+        </label>
+
+        <label className="student-form-field">
+          Date
+          <input
+            type="date"
+            value={incidentDate}
+            onChange={(event) => setIncidentDate(event.target.value)}
+            disabled={isPreviewMode}
+          />
+        </label>
+      </div>
+
+      <label className="student-form-field">
+        Description *
+        <textarea
+          value={reportDescription}
+          onChange={(event) =>
+            setReportDescription(event.target.value)
+          }
+          placeholder="Describe the item, including identifying features..."
+          rows={4}
+          required
+          disabled={isPreviewMode}
+        />
+      </label>
+
+      <label className="student-form-field">
+        Item photograph (optional)
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) =>
+            setReportImage(event.target.files?.[0] ?? null)
+          }
+          disabled={isPreviewMode}
+        />
+        <small>JPG, PNG or WEBP. Maximum size: 5 MB.</small>
+      </label>
+
+      {isPreviewMode && (
+        <p className="student-feedback">
+          Preview mode: report submissions are disabled.
+        </p>
+      )}
+
+      <button
+        className="student-primary-button"
+        type="submit"
+        disabled={isPreviewMode || reportSubmitting}
+      >
+        {reportSubmitting ? "Submitting..." : "Submit report"}
+      </button>
+    </form>
+  );
+
+  /* OVERVIEW */
+
   const renderOverview = () => (
     <>
       <div className="student-welcome">
         <div>
-          <span className="student-eyebrow">STUDENT PORTAL / OVERVIEW</span>
+          <span className="student-eyebrow">STUDENT PORTAL</span>
           <h1>
-            Welcome back, <span>{displayName.split(" ")[0]}.</span>
+            Welcome, {profile?.full_name?.split(" ")[0] || "Student"}
           </h1>
-          <p>Here's what's happening with your campus reports.</p>
+          <p>
+            Manage your lost and found reports from one place.
+          </p>
         </div>
-
         <div className="student-date">
-          <span>YOUR CAMPUS ACCOUNT</span>
-          <strong>● ACTIVE</strong>
+          {formatDate(new Date().toISOString())}
         </div>
       </div>
 
       <div className="student-quick-actions">
-        <button onClick={() => openSection("My Reports")}>
-          <span>＋</span>
-          <div>
-            <strong>My Reports</strong>
-            <small>Create and manage lost or found reports</small>
-          </div>
-          <span className="action-arrow">↗</span>
+        <button
+          className="student-primary-button"
+          onClick={() => setActiveSection("My Reports")}
+        >
+          Report an item <span className="action-arrow">→</span>
         </button>
 
-        <button onClick={() => openSection("My Claims")}>
-          <span>◇</span>
-          <div>
-            <strong>Find an Item</strong>
-            <small>Search found properties and make a claim</small>
-          </div>
-          <span className="action-arrow">↗</span>
+        <button
+          className="student-secondary-button"
+          onClick={() => setActiveSection("My Claims")}
+        >
+          Browse found items <span className="action-arrow">→</span>
         </button>
 
-        <button onClick={() => openSection("Notifications")}>
-          <span>♧</span>
-          <div>
-            <strong>Notifications</strong>
-            <small>View your latest updates</small>
-          </div>
-          <span className="action-arrow">↗</span>
+        <button
+          className="student-secondary-button"
+          onClick={() => setActiveSection("Messages")}
+        >
+          Open messages <span className="action-arrow">→</span>
         </button>
       </div>
 
       <div className="student-stats-grid">
-        <article className="student-stat-card">
-          <span className="student-stat-icon">▤</span>
-          <p>Total reports</p>
-          <h2>{stats.reports}</h2>
-          <small>Your submitted items</small>
-        </article>
+        <div className="student-stat-card">
+          <div className="student-stat-icon">📦</div>
+          <strong>{reports.length}</strong>
+          <span>Total reports</span>
+        </div>
 
-        <article className="student-stat-card">
-          <span className="student-stat-icon purple">◇</span>
-          <p>My claims</p>
-          <h2>{stats.claims}</h2>
-          <small>Ownership requests</small>
-        </article>
+        <div className="student-stat-card">
+          <div className="student-stat-icon">🔎</div>
+          <strong>{claims.length}</strong>
+          <span>Claims submitted</span>
+        </div>
 
-        <article className="student-stat-card">
-          <span className="student-stat-icon cyan">✓</span>
-          <p>Recovered items</p>
-          <h2>{stats.recovered}</h2>
-          <small>Reports marked returned</small>
-        </article>
+        <div className="student-stat-card">
+          <div className="student-stat-icon">✓</div>
+          <strong>{recoveredCount}</strong>
+          <span>Resolved reports</span>
+        </div>
 
-        <article className="student-stat-card">
-          <span className="student-stat-icon orange">♧</span>
-          <p>Unread updates</p>
-          <h2>{stats.unread}</h2>
-          <small>Notifications waiting</small>
-        </article>
+        <div className="student-stat-card">
+          <div className="student-stat-icon">🔔</div>
+          <strong>{unreadCount}</strong>
+          <span>Unread notifications</span>
+        </div>
       </div>
 
-      <div className="student-content-card">
+      <section className="student-content-card">
         <div className="student-card-heading">
           <div>
-            <span className="student-eyebrow">YOUR ACTIVITY</span>
             <h2>Recent reports</h2>
+            <p>Your latest lost and found submissions.</p>
           </div>
-          <button onClick={() => openSection("My Reports")}>View all ↗</button>
+
+          <button
+            className="student-text-button"
+            onClick={() => setActiveSection("My Reports")}
+          >
+            View all
+          </button>
         </div>
 
         {reports.length === 0 ? (
           <div className="student-empty">
-            <span>▤</span>
+            <span>📭</span>
             <h3>No reports yet</h3>
-            <p>Your submitted lost and found reports will appear here.</p>
-            <button className="student-primary-button" onClick={() => openSection("My Reports")}>
-              Create your first report
-            </button>
+            <p>Your submitted reports will appear here.</p>
           </div>
         ) : (
           <div className="student-record-list">
             {reports.slice(0, 5).map((report) => (
               <div className="student-record" key={report.id}>
-                <div className="record-icon">▤</div>
+                <div className="record-icon">📦</div>
                 <div className="record-main">
                   <strong>{report.title}</strong>
-                  <small>
-                    {report.category || "Other"} · {formatDate(report.created_at)}
-                  </small>
+                  <span>
+                    {report.category} · {report.report_type} ·{" "}
+                    {formatDate(report.created_at)}
+                  </span>
                 </div>
-                <span className={`record-status ${report.status}`}>
-                  {readableStatus(report.status)}
+                <span
+                  className={`record-status status-${report.status}`}
+                >
+                  {statusLabel(report.status)}
                 </span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </>
   );
 
+  /* MY REPORTS */
+
   const renderReports = () => (
-    <div className="student-content-card">
-      <div className="student-card-heading">
+    <>
+      <div className="student-welcome">
         <div>
-          <span className="student-eyebrow">YOUR SUBMISSIONS</span>
-          <h2>My Reports</h2>
-          <p>Report a lost item or something you've found on campus.</p>
+          <span className="student-eyebrow">YOUR ACTIVITY</span>
+          <h1>My Reports</h1>
+          <p>Submit and track items you have lost or found.</p>
         </div>
-
-        <button
-          className="student-primary-button"
-          onClick={() => {
-            setShowReportForm((value) => !value);
-            setReportMessage("");
-          }}
-        >
-          {showReportForm ? "Close form" : "+ Create New Report"}
-        </button>
       </div>
 
-      {reportMessage && (
-        <div className="student-feedback" role="status">
-          {reportMessage}
+      {renderReportForm()}
+
+      <section className="student-content-card">
+        <div className="student-card-heading">
+          <h2>Report history</h2>
+          <span className="student-count">{reports.length} reports</span>
         </div>
-      )}
 
-      {showReportForm && (
-        <form className="student-form" onSubmit={submitReport}>
-          <div className="student-form-heading">
-            <h3>Submit an item report</h3>
-            <p>Provide accurate details to help the owner identify the item.</p>
+        {reports.length === 0 ? (
+          <div className="student-empty">
+            <h3>No reports found</h3>
+            <p>Your report history will appear here.</p>
           </div>
-
-          <div className="student-form-field">
-            <label>What are you reporting?</label>
-            <div className="student-choice-row">
-              <button
-                type="button"
-                className={reportType === "lost" ? "student-choice active" : "student-choice"}
-                onClick={() => setReportType("lost")}
-              >
-                I lost an item
-              </button>
-              <button
-                type="button"
-                className={reportType === "found" ? "student-choice active" : "student-choice"}
-                onClick={() => setReportType("found")}
-              >
-                I found an item
-              </button>
-            </div>
+        ) : (
+          <div className="student-record-list">
+            {reports.map((report) => (
+              <div className="student-record" key={report.id}>
+                <div className="record-icon">📦</div>
+                <div className="record-main">
+                  <strong>{report.title}</strong>
+                  <span>
+                    {report.category} · {report.report_type} ·{" "}
+                    {formatDate(report.created_at)}
+                  </span>
+                  {report.location && <small>{report.location}</small>}
+                </div>
+                <span
+                  className={`record-status status-${report.status}`}
+                >
+                  {statusLabel(report.status)}
+                </span>
+              </div>
+            ))}
           </div>
+        )}
+      </section>
+    </>
+  );
 
-          <div className="student-form-grid">
-            <div className="student-form-field">
-              <label htmlFor="report-title">Item name</label>
-              <input
-                id="report-title"
-                value={reportTitle}
-                onChange={(event) => setReportTitle(event.target.value)}
-                placeholder="e.g. Black Samsung phone"
-                maxLength={120}
-                required
-              />
-            </div>
+  /* MY CLAIMS */
 
-            <div className="student-form-field">
-              <label htmlFor="report-category">Category</label>
-              <select
-                id="report-category"
-                value={reportCategory}
-                onChange={(event) => setReportCategory(event.target.value)}
-                required
-              >
-                {categories.map((category) => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="student-form-field">
-              <label htmlFor="report-location">
-                {reportType === "lost" ? "Where did you lose it?" : "Where did you find it?"}
-              </label>
-              <input
-                id="report-location"
-                value={reportLocation}
-                onChange={(event) => setReportLocation(event.target.value)}
-                placeholder="e.g. Library, lecture hall, hostel"
-                maxLength={180}
-                required
-              />
-            </div>
-
-            <div className="student-form-field">
-              <label htmlFor="report-date">Date of incident</label>
-              <input
-                id="report-date"
-                type="date"
-                value={reportDate}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(event) => setReportDate(event.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="student-form-field">
-            <label htmlFor="report-description">Detailed description</label>
-            <textarea
-              id="report-description"
-              value={reportDescription}
-              onChange={(event) => setReportDescription(event.target.value)}
-              placeholder="Describe the item's colour, brand, appearance and any identifying features. Avoid publishing secret details that only the owner should know."
-              rows={5}
-              maxLength={2000}
-              required
-            />
-          </div>
-
-          <div className="student-form-field">
-            <label htmlFor="report-image">Item photograph (optional)</label>
-            <input
-              id="report-image"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => setReportImage(event.target.files?.[0] ?? null)}
-            />
-            <small>JPG, PNG or WEBP. Maximum file size: 5 MB.</small>
-          </div>
-
-          <button
-            className="student-primary-button"
-            type="submit"
-            disabled={reportSubmitting}
-          >
-            {reportSubmitting ? "Submitting report..." : "Submit Report"}
-          </button>
-        </form>
-      )}
-
-      <div className="student-list-heading">
-        <h3>Your submitted reports</h3>
-        <span className="student-count">{reports.length} reports</span>
+  const renderClaims = () => (
+    <>
+      <div className="student-welcome">
+        <div>
+          <span className="student-eyebrow">RECOVERY CENTRE</span>
+          <h1>My Claims</h1>
+          <p>Search for found items and submit ownership claims.</p>
+        </div>
       </div>
 
-      {reports.length === 0 ? (
+      <div className="student-search-panel">
+        <input
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search by item, category or location..."
+          aria-label="Search found items"
+        />
+      </div>
+
+      {foundLoading ? (
+        <div className="student-loader">Loading found items...</div>
+      ) : filteredFoundItems.length === 0 ? (
         <div className="student-empty">
-          <span>▤</span>
-          <h3>No reports found</h3>
-          <p>Your submitted reports will appear here.</p>
+          <h3>No matching found items</h3>
+          <p>Try another search or check again later.</p>
         </div>
       ) : (
-        <div className="student-record-list">
-          {reports.map((report) => (
-            <div className="student-record" key={report.id}>
-              <div className="record-icon">▤</div>
-              <div className="record-main">
-                <strong>{report.title}</strong>
-                <small>
-                  {report.report_type.toUpperCase()} · {report.category || "Other"} · {formatDate(report.created_at)}
-                </small>
+        <div className="student-found-grid">
+          {filteredFoundItems.map((item) => (
+            <article className="student-found-card" key={item.id}>
+              {item.image_url ? (
+                <img src={item.image_url} alt={item.title} />
+              ) : (
+                <div className="student-found-placeholder">📦</div>
+              )}
+
+              <div className="student-found-content">
+                <span className="student-found-category">
+                  {item.category}
+                </span>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+                <span>📍 {item.location}</span>
+                <small>Reported {formatDate(item.created_at)}</small>
+
+                <button
+                  type="button"
+                  className="student-primary-button"
+                  onClick={() => {
+                    setSelectedItem(item);
+                    setShowClaimForm(true);
+                    setFeedback("");
+                  }}
+                >
+                  Claim this item
+                </button>
               </div>
-              <span className={`record-status ${report.status}`}>
-                {readableStatus(report.status)}
-              </span>
-            </div>
+            </article>
           ))}
         </div>
       )}
-    </div>
-  );
 
-  const renderClaims = () => (
-    <div className="student-content-card">
-      <div className="student-card-heading">
-        <div>
-          <span className="student-eyebrow">PROPERTY SEARCH & OWNERSHIP</span>
-          <h2>Find an Item</h2>
-          <p>Search published found-item reports and submit a claim if an item belongs to you.</p>
-        </div>
-        <span className="student-count">{filteredItems.length} results</span>
-      </div>
+      {showClaimForm && selectedItem && (
+        <div className="student-modal-backdrop">
+          <form className="student-claim-panel" onSubmit={submitClaim}>
+            <div className="student-card-heading">
+              <div>
+                <h2>Claim item</h2>
+                <p>{selectedItem.title}</p>
+              </div>
 
-      {claimMessage && (
-        <div className="student-feedback" role="status">
-          {claimMessage}
-        </div>
-      )}
-
-      {selectedItem ? (
-        <div className="student-claim-panel">
-          <button
-            type="button"
-            className="student-text-button"
-            onClick={() => setSelectedItem(null)}
-          >
-            ← Back to search results
-          </button>
-
-          <div className="student-item-detail">
-            {selectedItem.image_url && (
-              <img src={selectedItem.image_url} alt={selectedItem.title} />
-            )}
-            <div>
-              <span className="student-eyebrow">FOUND PROPERTY</span>
-              <h3>{selectedItem.title}</h3>
-              <p>{selectedItem.description || "No additional description provided."}</p>
-              <small>
-                {selectedItem.category || "Other"} · {selectedItem.location} · Found {formatDate(selectedItem.incident_date)}
-              </small>
-            </div>
-          </div>
-
-          <form className="student-form" onSubmit={submitClaim}>
-            <div className="student-form-heading">
-              <h3>Claim this property</h3>
-              <p>Explain why you believe this item belongs to you. Your evidence is private and should not be shared in the public listing.</p>
+              <button
+                type="button"
+                className="student-text-button"
+                onClick={() => {
+                  setShowClaimForm(false);
+                  setSelectedItem(null);
+                }}
+              >
+                Close
+              </button>
             </div>
 
-            <div className="student-form-field">
-              <label htmlFor="claim-description">Why is this your item?</label>
+            <label className="student-form-field">
+              Why does this item belong to you? *
               <textarea
-                id="claim-description"
-                value={claimDescription}
-                onChange={(event) => setClaimDescription(event.target.value)}
-                placeholder="Explain when and where you lost it, and any details that help establish ownership."
                 rows={4}
-                maxLength={2000}
+                value={claimDescription}
+                onChange={(event) =>
+                  setClaimDescription(event.target.value)
+                }
+                placeholder="Describe identifying details..."
                 required
+                disabled={isPreviewMode}
               />
-            </div>
+            </label>
 
-            <div className="student-form-field">
-              <label htmlFor="claim-evidence">Private ownership evidence</label>
+            <label className="student-form-field">
+              Private evidence (optional)
               <textarea
-                id="claim-evidence"
-                value={claimEvidence}
-                onChange={(event) => setClaimEvidence(event.target.value)}
-                placeholder="Provide identifying details that are not visible in the public listing. Do not enter passwords or bank details."
                 rows={3}
-                maxLength={2000}
-                required
+                value={claimEvidence}
+                onChange={(event) =>
+                  setClaimEvidence(event.target.value)
+                }
+                placeholder="Provide additional proof for management..."
+                disabled={isPreviewMode}
               />
-              <small>This information is intended for authorized claim reviewers.</small>
-            </div>
+            </label>
 
-            <button className="student-primary-button" type="submit" disabled={claimSubmitting}>
-              {claimSubmitting ? "Submitting claim..." : "Submit Ownership Claim"}
+            {isPreviewMode && (
+              <p className="student-feedback">
+                Preview mode: claim submissions are disabled.
+              </p>
+            )}
+
+            <button
+              className="student-primary-button"
+              type="submit"
+              disabled={isPreviewMode || claimSubmitting}
+            >
+              {claimSubmitting ? "Submitting..." : "Submit claim"}
             </button>
           </form>
         </div>
-      ) : (
-        <>
-          <div className="student-search-panel">
-            <div className="student-form-field">
-              <label htmlFor="item-search">Search items</label>
-              <input
-                id="item-search"
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Search item name, description or location..."
-              />
-            </div>
+      )}
 
-            <div className="student-form-grid">
-              <div className="student-form-field">
-                <label htmlFor="search-category">Category</label>
-                <select
-                  id="search-category"
-                  value={searchCategory}
-                  onChange={(event) => setSearchCategory(event.target.value)}
+      <section className="student-content-card">
+        <div className="student-card-heading">
+          <h2>My submitted claims</h2>
+          <span className="student-count">{claims.length} claims</span>
+        </div>
+
+        {claims.length === 0 ? (
+          <div className="student-empty">
+            <p>You have not submitted any claims yet.</p>
+          </div>
+        ) : (
+          <div className="student-record-list">
+            {claims.map((claim) => (
+              <div className="student-record" key={claim.id}>
+                <div className="record-icon">🔎</div>
+                <div className="record-main">
+                  <strong>Claim reference</strong>
+                  <span>{formatDate(claim.created_at)}</span>
+                </div>
+                <span
+                  className={`record-status status-${claim.status}`}
                 >
-                  <option value="All">All categories</option>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>{category}</option>
-                  ))}
-                </select>
+                  {statusLabel(claim.status)}
+                </span>
               </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
 
-              <div className="student-form-field">
-                <label htmlFor="search-location">Location</label>
-                <input
-                  id="search-location"
-                  value={searchLocation}
-                  onChange={(event) => setSearchLocation(event.target.value)}
-                  placeholder="Filter by campus location"
-                />
-              </div>
+  /* MESSAGES */
+
+  const renderMessages = () => {
+    const getItem = (id: string) => itemMap.get(id);
+
+    const getConversationTitle = (conversation: Conversation) => {
+      const lostItem = getItem(conversation.lost_item_id);
+      const foundItem = getItem(conversation.found_item_id);
+
+      return lostItem?.title || foundItem?.title || "Item conversation";
+    };
+
+    const getConversationSubtitle = (conversation: Conversation) => {
+      const lostItem = getItem(conversation.lost_item_id);
+      const foundItem = getItem(conversation.found_item_id);
+
+      return `${lostItem?.title || "Lost item"} · ${
+        foundItem?.title || "Found item"
+      }`;
+    };
+
+    return (
+      <>
+        <div className="student-welcome">
+          <div>
+            <span className="student-eyebrow">
+              STUDENT COMMUNICATION
+            </span>
+            <h1>Messages & Community</h1>
+            <p>
+              Connect with students, manage friend requests and discuss
+              possible lost-and-found matches.
+            </p>
+          </div>
+        </div>
+
+        <FriendshipHub user={user} isPreviewMode={isPreviewMode} />
+
+        <section className="student-content-card student-chat-section">
+          <div className="student-card-heading">
+            <div>
+              <h2>Possible item matches</h2>
+              <p>
+                Suggestions based on your published reports and other
+                students' reports.
+              </p>
             </div>
+            <span className="student-count">
+              {possibleMatches.length} suggestions
+            </span>
           </div>
 
-          {itemsLoading ? (
-            <div className="student-empty">
-              <div className="student-loader" />
-              <p>Searching found items...</p>
+          {conversationLoading ? (
+            <div className="student-loader">
+              Checking possible matches...
             </div>
-          ) : itemsError ? (
-            <div className="student-feedback error">
-              Could not load found items: {itemsError}
-            </div>
-          ) : filteredItems.length === 0 ? (
+          ) : possibleMatches.length === 0 ? (
             <div className="student-empty">
-              <span>⌕</span>
-              <h3>No matching found items</h3>
-              <p>Try a different search term or check again later.</p>
+              <span>🔍</span>
+              <h3>No possible matches found</h3>
+              <p>
+                When a published report resembles another student's
+                report, it may appear here.
+              </p>
             </div>
           ) : (
-            <div className="student-found-grid">
-              {filteredItems.map((item) => (
-                <article className="student-found-card" key={item.id}>
-                  {item.image_url ? (
-                    <img src={item.image_url} alt={item.title} />
-                  ) : (
-                    <div className="student-found-placeholder">◇</div>
-                  )}
+            <div className="student-match-grid">
+              {possibleMatches.map((match) => {
+                const matchKey =
+                  match.lostItemId + match.foundItemId;
 
-                  <div className="student-found-content">
-                    <span className="student-found-category">
-                      {item.category || "Other"}
-                    </span>
-                    <h3>{item.title}</h3>
-                    <p>{item.description || "No description provided."}</p>
-                    <small>Location: {item.location}</small>
-                    <small>Found: {formatDate(item.incident_date)}</small>
+                return (
+                  <article className="student-match-card" key={matchKey}>
+                    <div className="student-match-label">
+                      POSSIBLE MATCH
+                    </div>
+                    <h3>{match.otherItem.title}</h3>
+                    <p>{match.otherItem.description}</p>
+
+                    <div className="student-match-details">
+                      <span>
+                        <strong>Category:</strong>{" "}
+                        {match.otherItem.category}
+                      </span>
+                      <span>
+                        <strong>Location:</strong>{" "}
+                        {match.otherItem.location || "Not provided"}
+                      </span>
+                      <span>
+                        <strong>Report type:</strong>{" "}
+                        {match.otherItem.report_type}
+                      </span>
+                    </div>
+
+                    <p className="student-match-disclaimer">
+                      A suggested match is not proof of ownership.
+                      Verify identifying details before arranging
+                      collection.
+                    </p>
+
                     <button
+                      type="button"
                       className="student-primary-button"
-                      onClick={() => {
-                        setSelectedItem(item);
-                        setClaimMessage("");
-                      }}
+                      disabled={
+                        isPreviewMode ||
+                        requestingConversation === matchKey
+                      }
+                      onClick={() =>
+                        void requestConversation({
+                          lostItemId: match.lostItemId,
+                          foundItemId: match.foundItemId,
+                          otherUserId: match.otherItem.user_id,
+                        })
+                      }
                     >
-                      View & Claim Item
+                      {requestingConversation === matchKey
+                        ? "Sending request..."
+                        : "Request item conversation"}
                     </button>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
-        </>
-      )}
+        </section>
 
-      <div className="student-list-heading">
-        <h3>Your submitted claims</h3>
-        <span className="student-count">{claims.length} claims</span>
-      </div>
-
-      {claims.length === 0 ? (
-        <div className="student-empty">
-          <span>◇</span>
-          <h3>No claims submitted</h3>
-          <p>Your ownership claims and their review statuses will appear here.</p>
-        </div>
-      ) : (
-        <div className="student-record-list">
-          {claims.map((claim) => (
-            <div className="student-record" key={claim.id}>
-              <div className="record-icon">◇</div>
-              <div className="record-main">
-                <strong>Ownership claim</strong>
-                <small>
-                  Submitted {formatDate(claim.created_at)} · Item ID: {claim.item_id.slice(0, 8)}
-                </small>
-              </div>
-              <span className={`record-status ${claim.status}`}>
-                {readableStatus(claim.status)}
-              </span>
+        <section className="student-content-card student-chat-section">
+          <div className="student-card-heading">
+            <div>
+              <h2>Item conversations</h2>
+              <p>
+                Existing conversations connected to specific reports.
+              </p>
             </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+            <span className="student-count">
+              {conversations.length} conversations
+            </span>
+          </div>
+
+          {conversations.length === 0 ? (
+            <div className="student-empty">
+              <span>💬</span>
+              <h3>No item conversations yet</h3>
+              <p>
+                Request a conversation from a possible item match.
+              </p>
+            </div>
+          ) : (
+            <div className="student-conversation-layout">
+              <div className="student-conversation-list">
+                {conversations.map((conversation) => (
+                  <button
+                    type="button"
+                    className={`student-conversation-item ${
+                      selectedConversationId === conversation.id
+                        ? "active"
+                        : ""
+                    }`}
+                    key={conversation.id}
+                    onClick={() => {
+                      setMessages([]);
+                      setMessageLoading(true);
+                      setSelectedConversationId(conversation.id);
+                    }}
+                  >
+                    <span className="student-chat-avatar">💬</span>
+                    <span className="student-conversation-info">
+                      <strong>
+                        {getConversationTitle(conversation)}
+                      </strong>
+                      <small>
+                        {getConversationSubtitle(conversation)}
+                      </small>
+                      <span
+                        className={`student-chat-status status-${conversation.status}`}
+                      >
+                        {statusLabel(conversation.status)}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="student-chat-window">
+                {!selectedConversation ? (
+                  <div className="student-chat-placeholder">
+                    <span>💬</span>
+                    <h3>Select a conversation</h3>
+                    <p>Your private messages will appear here.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="student-chat-header">
+                      <div>
+                        <strong>
+                          {getConversationTitle(selectedConversation)}
+                        </strong>
+                        <small>
+                          {getConversationSubtitle(selectedConversation)}
+                        </small>
+                      </div>
+                      <span
+                        className={`student-chat-status status-${selectedConversation.status}`}
+                      >
+                        {statusLabel(selectedConversation.status)}
+                      </span>
+                    </div>
+
+                    <div className="student-chat-context">
+                      <span>
+                        Other participant:{" "}
+                        {selectedConversation.requester_id === user.id
+                          ? "Item owner"
+                          : "Requesting student"}
+                      </span>
+                      <span>
+                        This conversation is private to its participants.
+                      </span>
+                    </div>
+
+                    {selectedConversation.status === "pending" && (
+                      <div className="student-request-panel">
+                        {selectedConversation.recipient_id === user.id ? (
+                          <>
+                            <strong>
+                              Conversation request received
+                            </strong>
+                            <p>
+                              Another student wants to discuss a possible
+                              match with you.
+                            </p>
+                            <div className="student-request-actions">
+                              <button
+                                type="button"
+                                className="student-primary-button"
+                                disabled={isPreviewMode}
+                                onClick={() =>
+                                  void updateConversationStatus(
+                                    selectedConversation,
+                                    "active"
+                                  )
+                                }
+                              >
+                                Accept request
+                              </button>
+                              <button
+                                type="button"
+                                className="student-secondary-button"
+                                disabled={isPreviewMode}
+                                onClick={() =>
+                                  void updateConversationStatus(
+                                    selectedConversation,
+                                    "rejected"
+                                  )
+                                }
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <strong>Request sent</strong>
+                            <p>
+                              Waiting for the other student to accept
+                              your conversation request.
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {selectedConversation.status === "rejected" && (
+                      <div className="student-chat-notice">
+                        This conversation request was rejected.
+                      </div>
+                    )}
+
+                    {selectedConversation.status === "closed" && (
+                      <div className="student-chat-notice">
+                        This conversation has been closed.
+                      </div>
+                    )}
+
+                    <div className="student-chat-messages">
+                      {messageLoading ? (
+                        <div className="student-loader">
+                          Loading messages...
+                        </div>
+                      ) : messages.length === 0 ? (
+                        <div className="student-chat-placeholder">
+                          <span>👋</span>
+                          <h3>No messages yet</h3>
+                          <p>
+                            Once the request is accepted, you can start
+                            chatting here.
+                          </p>
+                        </div>
+                      ) : (
+                        messages.map((message) => (
+                          <div
+                            key={message.id}
+                            className={`student-chat-bubble ${
+                              message.sender_id === user.id
+                                ? "sent"
+                                : "received"
+                            }`}
+                          >
+                            {message.message_type === "voice" && message.audio_path ? (
+                              <VoiceNotePlayer
+                                audioPath={message.audio_path}
+                                durationSeconds={message.audio_duration_seconds}
+                              />
+                            ) : (
+                              <p>{message.body}</p>
+                            )}
+                            <small>{formatTime(message.created_at)}</small>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {selectedConversation.status === "active" && (
+                      <>
+                        <form
+                          className="student-chat-compose"
+                          onSubmit={sendMessage}
+                        >
+                          <textarea
+                            value={messageText}
+                            onChange={(event) =>
+                              setMessageText(event.target.value)
+                            }
+                            placeholder="Write a message..."
+                            rows={2}
+                            maxLength={4000}
+                            disabled={
+                              isPreviewMode || sendingMessage
+                            }
+                          />
+                          <button
+                            type="submit"
+                            className="student-primary-button"
+                            disabled={
+                              isPreviewMode ||
+                              sendingMessage ||
+                              !messageText.trim()
+                            }
+                          >
+                            {sendingMessage ? "Sending..." : "Send"}
+                          </button>
+                        </form>
+                        <VoiceNoteRecorder disabled={sendingMessage} isPreviewMode={isPreviewMode} onSendVoiceNote={sendItemVoiceNote} onPreviewBlocked={(msg) => setError(msg)} />
+
+                        <button
+                          type="button"
+                          className="student-close-conversation"
+                          disabled={isPreviewMode}
+                          onClick={() =>
+                            void updateConversationStatus(
+                              selectedConversation,
+                              "closed"
+                            )
+                          }
+                        >
+                          Close conversation
+                        </button>
+                      </>
+                    )}
+
+                    {isPreviewMode && (
+                      <p className="student-feedback">
+                        Preview mode: messaging actions are disabled.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </>
+    );
+  };
+
+  /* NOTIFICATIONS */
 
   const renderNotifications = () => (
-    <div className="student-content-card">
-      <div className="student-card-heading">
+    <>
+      <div className="student-welcome">
         <div>
-          <span className="student-eyebrow">CAMPUS UPDATES</span>
-          <h2>Notifications</h2>
-          <p>Messages and updates related to your account.</p>
+          <span className="student-eyebrow">UPDATES</span>
+          <h1>Notifications</h1>
+          <p>Updates about your reports and claims.</p>
         </div>
-        <span className="student-count">{stats.unread} unread</span>
       </div>
 
-      {notifications.length === 0 ? (
-        <div className="student-empty">
-          <span>♧</span>
-          <h3>You're all caught up</h3>
-          <p>New notifications will appear here.</p>
-        </div>
-      ) : (
-        <div className="student-record-list">
-          {notifications.map((notification) => (
-            <div className="student-record" key={notification.id}>
-              <div className="record-icon">♧</div>
-              <div className="record-main">
-                <strong>{notification.title}</strong>
-                <small>{notification.message}</small>
-                <small>{formatDate(notification.created_at)}</small>
+      <section className="student-content-card">
+        {notifications.length === 0 ? (
+          <div className="student-empty">
+            <h3>No notifications</h3>
+            <p>New updates will appear here.</p>
+          </div>
+        ) : (
+          <div className="student-record-list">
+            {notifications.map((notification) => (
+              <div
+                className={`student-record ${
+                  notification.is_read ? "" : "notification-unread"
+                }`}
+                key={notification.id}
+              >
+                <div className="record-icon">🔔</div>
+                <div className="record-main">
+                  <strong>{notification.title}</strong>
+                  <span>{notification.message}</span>
+                  <small>{formatDate(notification.created_at)}</small>
+                </div>
+
+                {!notification.is_read && (
+                  <button
+                    type="button"
+                    className="student-text-button"
+                    onClick={() =>
+                      void markNotificationRead(notification.id)
+                    }
+                    disabled={isPreviewMode}
+                  >
+                    Mark read
+                  </button>
+                )}
               </div>
-              <span className={`record-status ${notification.is_read ? "read" : "unread"}`}>
-                {notification.is_read ? "Read" : "New"}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
   );
+
+  /* PROFILE */
 
   const renderProfile = () => (
-    <div className="student-content-card">
-      <div className="student-card-heading">
+    <>
+      <div className="student-welcome">
         <div>
-          <span className="student-eyebrow">ACCOUNT INFORMATION</span>
-          <h2>My Profile</h2>
-          <p>Your registered SUMAS account details.</p>
+          <span className="student-eyebrow">ACCOUNT</span>
+          <h1>My Profile</h1>
+          <p>Your student account information.</p>
         </div>
       </div>
 
-      <div className="student-profile">
+      <section className="student-content-card student-profile">
         <div className="student-profile-avatar">
-          {displayName.charAt(0).toUpperCase()}
+          {(profile?.full_name || user.email || "S")
+            .charAt(0)
+            .toUpperCase()}
         </div>
-        <div>
-          <h3>{displayName}</h3>
-          <p>{profile?.email || user.email}</p>
-        </div>
-      </div>
 
-      <div className="student-profile-grid">
-        <div>
-          <small>FULL NAME</small>
-          <strong>{profile?.full_name || displayName}</strong>
+        <h2>{profile?.full_name || "Student"}</h2>
+        <p>{profile?.email || user.email}</p>
+
+        <div className="student-profile-grid">
+          <div>
+            <span>Full name</span>
+            <strong>{profile?.full_name || "Not provided"}</strong>
+          </div>
+          <div>
+            <span>Email address</span>
+            <strong>
+              {profile?.email || user.email || "Not provided"}
+            </strong>
+          </div>
+          <div>
+            <span>Matric number</span>
+            <strong>
+              {profile?.matric_number || "Not provided"}
+            </strong>
+          </div>
+          <div>
+            <span>Department</span>
+            <strong>
+              {profile?.department || "Not provided"}
+            </strong>
+          </div>
         </div>
-        <div>
-          <small>EMAIL ADDRESS</small>
-          <strong>{profile?.email || user.email || "Not available"}</strong>
-        </div>
-        <div>
-          <small>MATRIC NUMBER</small>
-          <strong>{profile?.matric_number || "Not provided"}</strong>
-        </div>
-        <div>
-          <small>DEPARTMENT</small>
-          <strong>{profile?.department || "Not provided"}</strong>
-        </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
+
+  /* MAIN DASHBOARD LAYOUT */
 
   return (
     <div className="student-dashboard">
       <aside className="student-sidebar">
-        <a className="student-brand" href="#student-home">
-          <span className="student-brand-icon">S</span>
-          <span>
-            <strong>SUMAS<span>.</span></strong>
-            <small>STUDENT PORTAL</small>
-          </span>
-        </a>
+        <div className="student-brand">
+          <div className="student-brand-icon">S</div>
+          <div>
+            <strong>SUMAS</strong>
+            <span>Lost & Found</span>
+          </div>
+        </div>
 
-        <div className="sidebar-label">WORKSPACE</div>
+        <span className="sidebar-label">STUDENT MENU</span>
 
         <nav className="student-navigation">
-          {navigation.map((item) => (
+          {sections.map((section) => (
             <button
-              key={item.label}
-              className={section === item.label ? "student-nav-item selected" : "student-nav-item"}
-              onClick={() => openSection(item.label)}
+              type="button"
+              key={section}
+              className={`student-nav-item ${
+                activeSection === section ? "active" : ""
+              }`}
+              onClick={() => {
+                setActiveSection(section);
+                setFeedback("");
+                setError("");
+              }}
             >
-              <span className="student-nav-icon">{item.icon}</span>
-              {item.label}
-              {item.label === "Notifications" && stats.unread > 0 && (
-                <span className="notification-badge">{stats.unread}</span>
+              <span className="student-nav-icon">
+                {section === "Overview"
+                  ? "⌂"
+                  : section === "My Reports"
+                    ? "▤"
+                    : section === "My Claims"
+                      ? "⌕"
+                      : section === "Messages"
+                        ? "✉"
+                        : section === "Notifications"
+                          ? "♧"
+                          : "◎"}
+              </span>
+
+              <span>{section}</span>
+
+              {section === "Notifications" && unreadCount > 0 && (
+                <span className="notification-badge">
+                  {unreadCount}
+                </span>
               )}
+
+              {section === "Messages" &&
+                conversations.some(
+                  (conversation) =>
+                    conversation.status === "pending" &&
+                    conversation.recipient_id === user.id
+                ) && (
+                  <span className="notification-badge">!</span>
+                )}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
+          <button
+            type="button"
+            className="student-home-button"
+            onClick={onViewHome}
+          >
+            ← Public homepage
+          </button>
+
           <div className="sidebar-user">
             <div className="sidebar-avatar">
-              {displayName.charAt(0).toUpperCase()}
+              {(profile?.full_name || user.email || "S")
+                .charAt(0)
+                .toUpperCase()}
             </div>
             <div>
-              <strong>{displayName}</strong>
-              <small>Student account</small>
+              <strong>{profile?.full_name || "Student account"}</strong>
+              <span>{user.email}</span>
             </div>
           </div>
 
-          <button className="student-logout" onClick={onSignOut}>
-            <span>↪</span> Log Out
+          <button
+            type="button"
+            className="student-logout"
+            onClick={onSignOut}
+          >
+            Sign out
           </button>
         </div>
       </aside>
 
-      <main className="student-main" id="student-home">
-        <header className="student-topbar">
-          <div>
-            <span>SUMAS LOST & FOUND</span>
-            <small> / STUDENT PORTAL</small>
-          </div>
+      <main className="student-main">
+        {isPreviewMode && (
+          <div className="student-preview-banner">
+            <div>
+              <strong>Student Preview Mode</strong>
+              <span>
+                You are viewing the student interface as the owner.
+                Student submissions and messaging actions are disabled.
+              </span>
+            </div>
 
-          <div className="student-topbar-user">
             <button
               type="button"
-              className="student-home-button"
-              onClick={onViewHome}
+              className="student-preview-return"
+              onClick={onReturnToAdmin}
             >
-              ↗ Public Homepage
+              ← Return to Admin
             </button>
+          </div>
+        )}
+
+        <header className="student-topbar">
+          <div>
             <span className="online-dot" />
-            <span>{displayName}</span>
+            Student Portal
+          </div>
+          <div className="student-topbar-user">
+            {profile?.full_name || user.email}
           </div>
         </header>
 
         <div className="student-page-content">
           {loading ? (
             <div className="student-loading">
-              <div className="student-loader" />
-              <p>Loading your student dashboard...</p>
-            </div>
-          ) : error ? (
-            <div className="student-error">
-              <h2>We couldn't load your dashboard.</h2>
-              <p>{error}</p>
-              <button onClick={() => setRefreshKey((value) => value + 1)}>
-                Try again
-              </button>
+              Loading your dashboard...
             </div>
           ) : (
             <>
-              {section === "Overview" && renderOverview()}
-              {section === "My Reports" && renderReports()}
-              {section === "My Claims" && renderClaims()}
-              {section === "Notifications" && renderNotifications()}
-              {section === "My Profile" && renderProfile()}
+              {error && <div className="student-error">{error}</div>}
+              {feedback && (
+                <div className="student-feedback">{feedback}</div>
+              )}
+
+              {activeSection === "Overview" && renderOverview()}
+              {activeSection === "My Reports" && renderReports()}
+              {activeSection === "My Claims" && renderClaims()}
+              {activeSection === "Messages" && renderMessages()}
+              {activeSection === "Notifications" &&
+                renderNotifications()}
+              {activeSection === "My Profile" && renderProfile()}
             </>
           )}
-        </div>
 
-        <footer className="student-dashboard-footer">
-          <span>SUMAS LOST & FOUND MANAGEMENT SYSTEM</span>
-          <span>DESIGNED AND DEVELOPED BY OZOAGU CHIEMERIE JAMES</span>
-        </footer>
+          <footer className="student-dashboard-footer">
+            SUMAS Lost & Found · Student Portal
+          </footer>
+        </div>
       </main>
     </div>
   );
 }
 
 export default StudentDashboard;
+
+
+
+
+
+
+
+

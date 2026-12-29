@@ -24,6 +24,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     setError("");
     setMessage("");
     setLoading(true);
@@ -52,9 +53,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
             "Registration successful. Please check your email and click the confirmation link to activate your account."
           );
         }
-      }
-
-      if (mode === "login") {
+      } else if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -63,20 +62,18 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
         if (error) throw error;
 
         onClose();
-      }
-
-      if (mode === "forgot") {
+      } else if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(
           email.trim(),
           {
-            redirectTo: `${window.location.origin}/`,
+            redirectTo: `${window.location.origin}/?flow=recovery`,
           }
         );
 
         if (error) throw error;
 
         setMessage(
-          "If an account exists for this email, a password reset link will be sent."
+          "If an account exists for this email, a password reset link will be sent. Please check your inbox."
         );
       }
     } catch (err) {
@@ -174,6 +171,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
           {mode !== "forgot" && (
             <>
               <label htmlFor="auth-password">Password</label>
+
               <div className="auth-password-wrap">
                 <input
                   id="auth-password"
