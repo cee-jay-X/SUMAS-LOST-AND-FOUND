@@ -1224,3 +1224,143 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   MIDNIGHT BLACK + NAVY BLUE + VISIBLE 3D WATER MOTION
+========================================================= */
+:root {
+  --sd-bg: #02050c;
+  --sd-surface: rgba(7, 16, 36, 0.72);
+  --sd-surface-solid: #071024;
+  --sd-surface-soft: rgba(10, 22, 48, 0.68);
+  --sd-border: rgba(56, 189, 248, 0.2);
+  --sd-border-strong: rgba(96, 165, 250, 0.34);
+  --sd-primary: #1d4ed8;
+  --sd-primary-hover: #2563eb;
+  --sd-primary-soft: rgba(29, 78, 216, 0.24);
+  --sd-primary-border: rgba(56, 189, 248, 0.48);
+  --sd-accent-cyan: #38bdf8;
+  --sd-grad-cta: linear-gradient(135deg, #0a1f4f 0%, #1d4ed8 55%, #0ea5e9 100%);
+}
+
+.student-dashboard {
+  position: relative;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(14, 52, 128, 0.48), transparent 65%),
+    linear-gradient(170deg, #02040a 0%, #06122c 48%, #02050d 100%) !important;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+/* Layer 1: Crisp continuously drifting 3D liquid wave ribbons */
+.student-dashboard::before {
+  content: "";
+  position: fixed;
+  inset: -25% -35%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgba(2, 6, 18, 0) 0px,
+      rgba(2, 6, 18, 0) 70px,
+      rgba(29, 78, 216, 0.2) 105px,
+      rgba(56, 189, 248, 0.28) 128px,
+      rgba(29, 78, 216, 0.16) 152px,
+      rgba(2, 6, 18, 0) 195px
+    );
+  background-size: 200% 200%;
+  opacity: 0.72;
+  filter: none;
+  animation: sdLiquidFlow 9s linear infinite !important;
+}
+
+/* Layer 2: Moving water-drop ripple rings (3D tilted plane) */
+.student-dashboard::after {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(
+      circle at 28% 32%,
+      rgba(56, 189, 248, 0.22) 0px,
+      rgba(56, 189, 248, 0.22) 2px,
+      transparent 3px,
+      transparent 44px
+    ),
+    repeating-radial-gradient(
+      circle at 74% 68%,
+      rgba(37, 99, 235, 0.24) 0px,
+      rgba(37, 99, 235, 0.24) 2px,
+      transparent 3px,
+      transparent 52px
+    );
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  filter: none;
+  animation: sdRippleWave 11s ease-in-out infinite alternate !important;
+}
+
+.student-main,
+.student-topbar,
+.student-page-content {
+  position: relative;
+  z-index: 1;
+}
+
+.student-sidebar {
+  background: rgba(3, 8, 20, 0.88);
+  border-right-color: rgba(56, 189, 248, 0.18);
+}
+
+.student-topbar {
+  background: rgba(3, 8, 20, 0.76);
+  border-bottom-color: rgba(56, 189, 248, 0.18);
+}
+
+.student-stat-card,
+.student-content-card,
+.student-form {
+  background: rgba(6, 14, 32, 0.68);
+  border-color: rgba(56, 189, 248, 0.22);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+
+.student-preview-banner {
+  background: linear-gradient(90deg, rgba(6, 20, 52, 0.9), rgba(11, 34, 82, 0.86));
+  border-bottom-color: rgba(56, 189, 248, 0.34);
+}
+
+@keyframes sdLiquidFlow {
+  0% {
+    background-position: 0% 0%;
+    transform: perspective(900px) rotateX(28deg) translate3d(0, 0, 0) scale(1.08);
+  }
+  50% {
+    background-position: 100% 60%;
+    transform: perspective(900px) rotateX(34deg) translate3d(0, -18px, 35px) scale(1.12);
+  }
+  100% {
+    background-position: 200% 0%;
+    transform: perspective(900px) rotateX(28deg) translate3d(0, 0, 0) scale(1.08);
+  }
+}
+
+@keyframes sdRippleWave {
+  0% {
+    transform: perspective(1000px) rotateX(22deg) scale(1) translate3d(-2%, -1%, 0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: perspective(1000px) rotateX(30deg) scale(1.14) translate3d(2%, 2%, 30px);
+    opacity: 0.72;
+  }
+  100% {
+    transform: perspective(1000px) rotateX(20deg) scale(1.02) translate3d(-1%, 3%, 0);
+    opacity: 0.45;
+  }
+}
