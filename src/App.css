@@ -1560,3 +1560,26 @@ body:has(#home) {
 .site-footer p {
   color: #d6c3c8;
 }
+/* =========================================================
+   SUM+ TRUST BADGE RINGS (WHITE OUTLINE, CRIMSON FILL)
+========================================================= */
+
+.hero-trust-avatars span,
+.hero-trust-badges span,
+.hero-avatars span,
+.trust-avatars span,
+[class*="trust"] [class*="avatar"],
+[class*="trust"] [class*="badge"] {
+  background: #e11d48;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(14, 7, 9, 0.65);
+}
+
+/* Slight horizontal overlap to match the reference stack */
+.hero-trust-avatars > * + *,
+.hero-trust-badges > * + *,
+.hero-avatars > * + *,
+.trust-avatars > * + * {
+  margin-left: -8px;
+}
