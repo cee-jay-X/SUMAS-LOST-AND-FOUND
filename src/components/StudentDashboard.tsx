@@ -1281,6 +1281,7 @@ function StudentDashboard({
 }: Props) {
   const [activeSection, setActiveSection] =
     useState<Section>("Overview");
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
@@ -3048,7 +3049,7 @@ function StudentDashboard({
   /* MAIN DASHBOARD LAYOUT */
 
   return (
-    <div className="student-dashboard">
+    <div className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}>`r`n      <div className="student-sidebar-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
       <aside className="student-sidebar">
         <div className="student-brand">
           <div className="student-brand-icon">S</div>
@@ -3070,6 +3071,7 @@ function StudentDashboard({
               }`}
               onClick={() => {
                 setActiveSection(section);
+                setDrawerOpen(false);
                 setFeedback("");
                 setError("");
               }}
@@ -3112,7 +3114,7 @@ function StudentDashboard({
           <button
             type="button"
             className="student-home-button"
-            onClick={onViewHome}
+            onClick={() => { setDrawerOpen(false); onViewHome(); }}
           >
             ← Public homepage
           </button>
@@ -3132,7 +3134,7 @@ function StudentDashboard({
           <button
             type="button"
             className="student-logout"
-            onClick={onSignOut}
+            onClick={() => { setDrawerOpen(false); onSignOut(); }}
           >
             Sign out
           </button>
@@ -3160,8 +3162,7 @@ function StudentDashboard({
           </div>
         )}
 
-        <header className="student-topbar">
-          <div>
+        <header className="student-topbar">`r`n          <div className="student-topbar-left">`r`n            <button type="button" className="student-menu-toggle" aria-label="Toggle navigation menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((prev) => !prev)}>Menu</button>
             <span className="online-dot" />
             Student Portal
           </div>
