@@ -1491,3 +1491,22 @@
     animation: none !important;
   }
 }
+
+/* =========================================================
+   NON-BLOCKING 3D LIVE FISH LAYER
+========================================================= */
+.student-fish-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-fish-canvas {
+    opacity: 0.45;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
@@ -308,6 +308,118 @@ function FriendshipHub({
       }
     }
   };
+
+  const fishCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = fishCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let rafId = 0;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const onResize = () => {
+      if (!fishCanvasRef.current) return;
+      width = fishCanvasRef.current.width = window.innerWidth;
+      height = fishCanvasRef.current.height = window.innerHeight;
+    };
+    window.addEventListener("resize", onResize);
+
+    const fishes = Array.from({ length: 7 }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      z: 0.35 + (i % 4) * 0.22,
+      angle: Math.random() * Math.PI * 2,
+      targetAngle: Math.random() * Math.PI * 2,
+      speed: 0.45 + Math.random() * 0.55,
+      size: 14 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2,
+      turnTimer: 90 + Math.random() * 180,
+    }));
+
+    const drawFish = (f: (typeof fishes)[number]) => {
+      const scale = 0.65 + f.z * 0.65;
+      const alpha = 0.14 + f.z * 0.18;
+      const tailSwing = Math.sin(f.phase) * 0.42;
+
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.angle);
+      ctx.scale(scale, scale);
+
+      // Tail fin
+      ctx.save();
+      ctx.translate(-f.size * 0.9, 0);
+      ctx.rotate(tailSwing);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-f.size * 0.65, -f.size * 0.42);
+      ctx.lineTo(-f.size * 0.45, 0);
+      ctx.lineTo(-f.size * 0.65, f.size * 0.42);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.85})`;
+      ctx.fill();
+      ctx.restore();
+
+      // 3D-shaded body
+      const grad = ctx.createLinearGradient(-f.size, -f.size * 0.4, f.size, f.size * 0.4);
+      grad.addColorStop(0, `rgba(29, 78, 216, ${alpha * 0.7})`);
+      grad.addColorStop(0.55, `rgba(56, 189, 248, ${alpha})`);
+      grad.addColorStop(1, `rgba(224, 242, 254, ${alpha * 1.15})`);
+
+      ctx.beginPath();
+      ctx.moveTo(f.size * 1.15, 0);
+      ctx.quadraticCurveTo(f.size * 0.25, -f.size * 0.55, -f.size * 0.95, 0);
+      ctx.quadraticCurveTo(f.size * 0.25, f.size * 0.55, f.size * 1.15, 0);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    const tick = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      for (const f of fishes) {
+        if (!reducedMotion) {
+          f.turnTimer -= 1;
+          if (f.turnTimer <= 0) {
+            f.targetAngle += (Math.random() - 0.5) * Math.PI * 1.35;
+            f.turnTimer = 80 + Math.random() * 200;
+          }
+
+          let diff = f.targetAngle - f.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          f.angle += diff * 0.025;
+
+          f.x += Math.cos(f.angle) * f.speed * (0.7 + f.z * 0.5);
+          f.y += Math.sin(f.angle) * f.speed * (0.7 + f.z * 0.5);
+          f.phase += 0.14 + f.z * 0.06;
+
+          const pad = 60;
+          if (f.x < -pad) f.x = width + pad;
+          if (f.x > width + pad) f.x = -pad;
+          if (f.y < -pad) f.y = height + pad;
+          if (f.y > height + pad) f.y = -pad;
+        }
+        drawFish(f);
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -2662,6 +2774,7 @@ function StudentDashboard({
 
   return (
     <div className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}>
+      <canvas ref={fishCanvasRef} className="student-fish-canvas" aria-hidden="true" />
       <div
         className="student-sidebar-backdrop"
         onClick={() => setDrawerOpen(false)}
