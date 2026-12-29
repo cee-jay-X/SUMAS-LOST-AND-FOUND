@@ -183,9 +183,7 @@ const formatTime = (value: string) => {
 };
 
 const statusLabel = (status: string) =>
-  status.replaceAll("_", " ").replace(/\b\w/g, (letter) =>
-    letter.toUpperCase()
-  );
+  status.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const normalize = (value: string) =>
   value.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
@@ -206,16 +204,11 @@ const getMatchScore = (first: MatchItem, second: MatchItem) => {
       .filter((word) => word.length > 2)
   );
 
-  const secondWords = normalize(
-    `${second.title} ${second.description}`
-  )
+  const secondWords = normalize(`${second.title} ${second.description}`)
     .split(/\s+/)
     .filter((word) => word.length > 2);
 
-  const overlap = secondWords.filter((word) =>
-    firstWords.has(word)
-  ).length;
-
+  const overlap = secondWords.filter((word) => firstWords.has(word)).length;
   return score + Math.min(overlap, 6);
 };
 
@@ -230,16 +223,17 @@ function FriendshipHub({
   user: User;
   isPreviewMode: boolean;
 }) {
-  const [tab, setTab] = useState<
-    "Discover" | "Requests" | "Friends" | "Chats"
-  >("Discover");
+  const [tab, setTab] = useState<"Discover" | "Requests" | "Friends" | "Chats">(
+    "Discover"
+  );
 
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [publicItems, setPublicItems] = useState<PublicItem[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>([]);
-  const [selectedFriendshipId, setSelectedFriendshipId] =
-    useState<string | null>(null);
+  const [selectedFriendshipId, setSelectedFriendshipId] = useState<string | null>(
+    null
+  );
 
   const [search, setSearch] = useState("");
   const [chatText, setChatText] = useState("");
@@ -257,9 +251,8 @@ function FriendshipHub({
   const getName = (id: string) => names[id] || "SUMAS Student";
 
   const selectedFriendship =
-    friendships.find(
-      (friendship) => friendship.id === selectedFriendshipId
-    ) ?? null;
+    friendships.find((friendship) => friendship.id === selectedFriendshipId) ??
+    null;
 
   const selectedOtherUser = selectedFriendship
     ? getOtherUserId(selectedFriendship)
@@ -274,7 +267,6 @@ function FriendshipHub({
         )
         .or(`user_low_id.eq.${user.id},user_high_id.eq.${user.id}`)
         .order("updated_at", { ascending: false }),
-
       supabase
         .from("items")
         .select(
@@ -295,9 +287,7 @@ function FriendshipHub({
     setPublicItems(itemRows);
 
     const ids = new Set<string>();
-    friendshipRows.forEach((friendship) => {
-      ids.add(getOtherUserId(friendship));
-    });
+    friendshipRows.forEach((friendship) => ids.add(getOtherUserId(friendship)));
     itemRows.forEach((item) => {
       if (item.user_id !== user.id) ids.add(item.user_id);
     });
@@ -377,9 +367,7 @@ function FriendshipHub({
       } catch (err) {
         if (active) {
           setHubError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load chat messages."
+            err instanceof Error ? err.message : "Unable to load chat messages."
           );
         }
       } finally {
@@ -430,8 +418,7 @@ function FriendshipHub({
 
       const existing = friendships.find(
         (friendship) =>
-          friendship.user_low_id === low &&
-          friendship.user_high_id === high
+          friendship.user_low_id === low && friendship.user_high_id === high
       );
 
       if (existing) {
@@ -477,9 +464,7 @@ function FriendshipHub({
       await loadHub();
     } catch (err) {
       setHubError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send friend request."
+        err instanceof Error ? err.message : "Unable to send friend request."
       );
     } finally {
       setWorkingId(null);
@@ -523,9 +508,7 @@ function FriendshipHub({
       await loadHub();
     } catch (err) {
       setHubError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update friendship."
+        err instanceof Error ? err.message : "Unable to update friendship."
       );
     } finally {
       setWorkingId(null);
@@ -1019,9 +1002,7 @@ function FriendshipHub({
 
                     <div className="student-chat-messages">
                       {chatLoading ? (
-                        <div className="student-loader">
-                          Loading messages...
-                        </div>
+                        <div className="student-loader">Loading messages...</div>
                       ) : directMessages.length === 0 ? (
                         <div className="student-chat-placeholder">
                           <h3>
@@ -1040,18 +1021,14 @@ function FriendshipHub({
                           <div
                             key={message.id}
                             className={`student-chat-bubble ${
-                              message.sender_id === user.id
-                                ? "sent"
-                                : "received"
+                              message.sender_id === user.id ? "sent" : "received"
                             }`}
                           >
                             {message.message_type === "voice" &&
                             message.audio_path ? (
                               <VoiceNotePlayer
                                 audioPath={message.audio_path}
-                                durationSeconds={
-                                  message.audio_duration_seconds
-                                }
+                                durationSeconds={message.audio_duration_seconds}
                               />
                             ) : (
                               <p>{message.body}</p>
@@ -1109,14 +1086,10 @@ function FriendshipHub({
                             type="button"
                             className="student-secondary-button"
                             disabled={
-                              isPreviewMode ||
-                              workingId === selectedFriendship.id
+                              isPreviewMode || workingId === selectedFriendship.id
                             }
                             onClick={() =>
-                              void updateFriendship(
-                                selectedFriendship,
-                                "removed"
-                              )
+                              void updateFriendship(selectedFriendship, "removed")
                             }
                           >
                             Unfriend
@@ -1125,14 +1098,10 @@ function FriendshipHub({
                             type="button"
                             className="student-danger-button"
                             disabled={
-                              isPreviewMode ||
-                              workingId === selectedFriendship.id
+                              isPreviewMode || workingId === selectedFriendship.id
                             }
                             onClick={() =>
-                              void updateFriendship(
-                                selectedFriendship,
-                                "blocked"
-                              )
+                              void updateFriendship(selectedFriendship, "blocked")
                             }
                           >
                             Block student
@@ -1221,6 +1190,15 @@ function StudentDashboard({
   );
 
   useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
+  useEffect(() => {
     let active = true;
 
     const loadStudentData = async () => {
@@ -1268,9 +1246,7 @@ function StudentDashboard({
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your dashboard."
+            err instanceof Error ? err.message : "Unable to load your dashboard."
           );
         }
       } finally {
@@ -1354,9 +1330,7 @@ function StudentDashboard({
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your messages."
+            err instanceof Error ? err.message : "Unable to load your messages."
           );
         }
       } finally {
@@ -1471,10 +1445,8 @@ function StudentDashboard({
         const score = getMatchScore(ownItem, otherItem);
         if (score < 3) continue;
 
-        const lostItem =
-          ownItem.report_type === "lost" ? ownItem : otherItem;
-        const foundItem =
-          ownItem.report_type === "found" ? ownItem : otherItem;
+        const lostItem = ownItem.report_type === "lost" ? ownItem : otherItem;
+        const foundItem = ownItem.report_type === "found" ? ownItem : otherItem;
 
         const alreadyExists = conversations.some(
           (c) =>
@@ -1844,9 +1816,7 @@ function StudentDashboard({
       );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send your voice note."
+        err instanceof Error ? err.message : "Unable to send your voice note."
       );
       throw err;
     } finally {
@@ -1946,9 +1916,7 @@ function StudentDashboard({
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          onChange={(event) =>
-            setReportImage(event.target.files?.[0] ?? null)
-          }
+          onChange={(event) => setReportImage(event.target.files?.[0] ?? null)}
           disabled={isPreviewMode}
         />
         <small>JPG, PNG or WEBP. Maximum size: 5 MB.</small>
@@ -1978,9 +1946,7 @@ function StudentDashboard({
           <h1>Welcome, {profile?.full_name?.split(" ")[0] || "Student"}</h1>
           <p>Manage your lost and found reports from one place.</p>
         </div>
-        <div className="student-date">
-          {formatDate(new Date().toISOString())}
-        </div>
+        <div className="student-date">{formatDate(new Date().toISOString())}</div>
       </div>
 
       <div className="student-quick-actions">
@@ -1988,19 +1954,19 @@ function StudentDashboard({
           className="student-primary-button"
           onClick={() => setActiveSection("My Reports")}
         >
-          Report an item <span className="action-arrow">-&gt;</span>
+          Report an item <span className="action-arrow">→</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => setActiveSection("My Claims")}
         >
-          Browse found items <span className="action-arrow">-&gt;</span>
+          Browse found items <span className="action-arrow">→</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => setActiveSection("Messages")}
         >
-          Open messages <span className="action-arrow">-&gt;</span>
+          Open messages <span className="action-arrow">→</span>
         </button>
       </div>
 
@@ -2285,7 +2251,7 @@ function StudentDashboard({
         <div className="student-welcome">
           <div>
             <span className="student-eyebrow">STUDENT COMMUNICATION</span>
-            <h1>Messages & Community</h1>
+            <h1>Messages &amp; Community</h1>
             <p>
               Connect with students, manage friend requests and discuss possible
               lost-and-found matches.
@@ -2337,8 +2303,7 @@ function StudentDashboard({
                         {match.otherItem.location || "Not provided"}
                       </span>
                       <span>
-                        <strong>Report type:</strong>{" "}
-                        {match.otherItem.report_type}
+                        <strong>Report type:</strong> {match.otherItem.report_type}
                       </span>
                     </div>
                     <p className="student-match-disclaimer">
@@ -2426,9 +2391,7 @@ function StudentDashboard({
                   <>
                     <div className="student-chat-header">
                       <div>
-                        <strong>
-                          {getConversationTitle(selectedConversation)}
-                        </strong>
+                        <strong>{getConversationTitle(selectedConversation)}</strong>
                         <small>
                           {getConversationSubtitle(selectedConversation)}
                         </small>
@@ -2458,8 +2421,8 @@ function StudentDashboard({
                           <>
                             <strong>Conversation request received</strong>
                             <p>
-                              Another student wants to discuss a possible
-                              match with you.
+                              Another student wants to discuss a possible match
+                              with you.
                             </p>
                             <div className="student-request-actions">
                               <button
@@ -2516,15 +2479,13 @@ function StudentDashboard({
 
                     <div className="student-chat-messages">
                       {messageLoading ? (
-                        <div className="student-loader">
-                          Loading messages...
-                        </div>
+                        <div className="student-loader">Loading messages...</div>
                       ) : messages.length === 0 ? (
                         <div className="student-chat-placeholder">
                           <h3>No messages yet</h3>
                           <p>
-                            Once the request is accepted, you can start
-                            chatting here.
+                            Once the request is accepted, you can start chatting
+                            here.
                           </p>
                         </div>
                       ) : (
@@ -2532,18 +2493,14 @@ function StudentDashboard({
                           <div
                             key={message.id}
                             className={`student-chat-bubble ${
-                              message.sender_id === user.id
-                                ? "sent"
-                                : "received"
+                              message.sender_id === user.id ? "sent" : "received"
                             }`}
                           >
                             {message.message_type === "voice" &&
                             message.audio_path ? (
                               <VoiceNotePlayer
                                 audioPath={message.audio_path}
-                                durationSeconds={
-                                  message.audio_duration_seconds
-                                }
+                                durationSeconds={message.audio_duration_seconds}
                               />
                             ) : (
                               <p>{message.body}</p>
@@ -2708,22 +2665,31 @@ function StudentDashboard({
   );
 
   return (
-    <div
-      className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}
-    >
+    <div className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}>
       <div
         className="student-sidebar-backdrop"
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
 
-      <aside className="student-sidebar">
-        <div className="student-brand">
-          <div className="student-brand-icon">S</div>
-          <div>
-            <strong>SUMAS</strong>
-            <span>Lost &amp; Found</span>
+      <aside className="student-sidebar" aria-label="Student navigation">
+        <div className="student-sidebar-top">
+          <div className="student-brand">
+            <div className="student-brand-icon">S</div>
+            <div>
+              <strong>SUMAS</strong>
+              <span>Lost &amp; Found</span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="student-drawer-close"
+            aria-label="Close navigation menu"
+            onClick={() => setDrawerOpen(false)}
+          >
+            ×
+          </button>
         </div>
 
         <span className="sidebar-label">STUDENT MENU</span>
@@ -2743,19 +2709,6 @@ function StudentDashboard({
                 setError("");
               }}
             >
-              <span className="student-nav-icon">
-                {section === "Overview"
-                  ? "01"
-                  : section === "My Reports"
-                    ? "02"
-                    : section === "My Claims"
-                      ? "03"
-                      : section === "Messages"
-                        ? "04"
-                        : section === "Notifications"
-                          ? "05"
-                          : "06"}
-              </span>
               <span>{section}</span>
               {section === "Notifications" && unreadCount > 0 && (
                 <span className="notification-badge">{unreadCount}</span>
@@ -2777,7 +2730,7 @@ function StudentDashboard({
               onViewHome();
             }}
           >
-            &lt;- Public homepage
+            ← Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -2805,14 +2758,13 @@ function StudentDashboard({
         </div>
       </aside>
 
-      <main className="student-main">
+      <div className="student-main">
         {isPreviewMode && (
-          <div className="student-preview-banner">
-            <div>
+          <div className="student-preview-banner" role="region" aria-label="Student preview notice">
+            <div className="student-preview-copy">
               <strong>Student Preview Mode</strong>
               <span>
-                You are viewing the student interface as the owner. Student
-                submissions and messaging actions are disabled.
+                Viewing as a student. Submissions and messaging are disabled.
               </span>
             </div>
             <button
@@ -2820,7 +2772,7 @@ function StudentDashboard({
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              &lt;- Return to Admin
+              ← Return to Admin
             </button>
           </div>
         )}
@@ -2837,14 +2789,14 @@ function StudentDashboard({
               Menu
             </button>
             <span className="online-dot" />
-            Student Portal
+            <span>Student Portal</span>
           </div>
           <div className="student-topbar-user">
             {profile?.full_name || user.email}
           </div>
         </header>
 
-        <div className="student-page-content">
+        <main className="student-page-content">
           {loading ? (
             <div className="student-loading">Loading your dashboard...</div>
           ) : (
@@ -2864,8 +2816,8 @@ function StudentDashboard({
           <footer className="student-dashboard-footer">
             SUMAS Lost &amp; Found · Student Portal
           </footer>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
