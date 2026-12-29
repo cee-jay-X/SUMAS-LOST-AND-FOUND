@@ -1702,37 +1702,3 @@ body:has(#home) .trust-avatars > * {
   border: 2px solid #ffffff;
   box-shadow: 0 0 0 1px #0e0709;
 }
-/* =========================================================
-   POLISH: CLEAN SUM+ STRIP & WHITE LOG IN TEXT
-========================================================= */
-body:has(#home) .hero-trust-avatars,
-body:has(#home) .hero-trust-badges,
-body:has(#home) .hero-avatars,
-body:has(#home) .trust-avatars,
-body:has(#home) [class*="trust-avatar"],
-body:has(#home) [class*="avatar-stack"] {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  padding: 0 !important;
-}
-
-body:has(#home) .hero-trust-avatars > *,
-body:has(#home) .hero-trust-badges > *,
-body:has(#home) .hero-avatars > *,
-body:has(#home) .trust-avatars > *,
-body:has(#home) [class*="trust"] [class*="avatar"],
-body:has(#home) [class*="trust"] [class*="badge"] {
-  border: 1.5px solid rgba(255, 255, 255, 0.75) !important;
-  box-shadow: none !important;
-}
-
-body:has(#home) .site-header a,
-body:has(#home) .site-header button,
-body:has(#home) .nav-actions a,
-body:has(#home) .nav-actions button,
-body:has(#home) .btn-login,
-body:has(#home) [class*="login"] {
-  color: #ffffff !important;
-}
