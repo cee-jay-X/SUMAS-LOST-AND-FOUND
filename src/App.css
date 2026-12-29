@@ -1645,112 +1645,77 @@ body:has(#home) [class*="trust"] [class*="badge"] {
   box-shadow: 0 0 0 1px #0e0709 !important;
 }
 /* =========================================================
-   EXACT DARK ESPRESSO-CRIMSON LANDING PAGE THEME
+   SUMAS LANDING PAGE — CLEAN DARK ESPRESSO-CRIMSON RESET
 ========================================================= */
-
-:root {
-  --lp-bg: #0e0709;
-  --lp-surface: #170b0f;
-  --lp-surface-2: #221017;
-  --lp-border: rgba(251, 113, 133, 0.26);
-  --lp-border-strong: rgba(244, 63, 94, 0.52);
-  --lp-text: #fff7f8;
-  --lp-muted: #d5c2c8;
-  --lp-crimson: #e11d48;
-  --lp-crimson-hover: #be123c;
-  --lp-rose: #fb7185;
-}
-
-body:has(#home),
-body:has(#home) #root,
-body:has(#home) .app-shell,
-body:has(#home) .landing-page,
-body:has(#home) .page-wrapper {
+body:has(#home) {
   background:
-    radial-gradient(ellipse 85% 55% at 55% 28%, rgba(190, 18, 60, 0.28), transparent 62%),
-    var(--lp-bg) !important;
-  color: var(--lp-text) !important;
+    radial-gradient(ellipse 85% 55% at 55% 26%, rgba(190, 18, 60, 0.28), transparent 62%),
+    #0e0709;
+  color: #fff7f8;
 }
 
 body:has(#home) .site-header,
-body:has(#home) .topbar,
-body:has(#home) .navbar,
-body:has(#home) .site-footer {
-  background: rgba(14, 7, 9, 0.92) !important;
-  border-color: var(--lp-border) !important;
-  color: var(--lp-text) !important;
-}
-
+body:has(#home) .site-footer,
 body:has(#home) #home,
-body:has(#home) .hero,
 body:has(#home) .hero-visual,
-body:has(#home) .hero-card,
 body:has(#home) .feature-card,
 body:has(#home) .step-card,
-body:has(#home) .showcase-card,
-body:has(#home) .floating-card,
-body:has(#home) .hero-badge-card {
-  background: var(--lp-surface) !important;
-  border-color: var(--lp-border) !important;
-  color: var(--lp-text) !important;
-}
-
-body:has(#home) .brand-icon,
-body:has(#home) .btn-primary,
-body:has(#home) .cta-primary,
-body:has(#home) .primary-btn {
-  background: linear-gradient(180deg, #f43f5e 0%, var(--lp-crimson) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-}
-
-body:has(#home) .btn-primary:hover,
-body:has(#home) .cta-primary:hover,
-body:has(#home) .primary-btn:hover {
-  background: var(--lp-crimson-hover) !important;
-}
-
-body:has(#home) .btn-secondary,
-body:has(#home) .cta-secondary,
-body:has(#home) .secondary-btn,
-body:has(#home) .nav-toggle,
-body:has(#home) .menu-toggle {
-  background: var(--lp-surface-2) !important;
-  border-color: var(--lp-border-strong) !important;
-  color: var(--lp-text) !important;
+body:has(#home) .showcase-card {
+  background-color: #170b0f;
+  border-color: rgba(251, 113, 133, 0.26);
+  color: #fff7f8;
 }
 
 body:has(#home) .hero h1,
 body:has(#home) #home h1 {
-  color: #ffffff !important;
+  color: #ffffff;
 }
 
 body:has(#home) .hero h1 span,
 body:has(#home) #home h1 span,
 body:has(#home) .section-eyebrow,
-body:has(#home) .eyebrow-dot,
-body:has(#home) .status-online,
-body:has(#home) .online-dot {
-  color: var(--lp-rose) !important;
+body:has(#home) .eyebrow-dot {
+  color: #fb7185;
 }
 
-body:has(#home) .hero p,
-body:has(#home) .hero-description,
-body:has(#home) .hero-trust p,
-body:has(#home) .section-subtitle,
-body:has(#home) .site-footer p {
-  color: var(--lp-muted) !important;
+body:has(#home) .btn-primary,
+body:has(#home) .cta-primary,
+body:has(#home) .brand-icon {
+  background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
-/* SUM+ trust circles: crimson fill + crisp white outline + overlap */
+body:has(#home) .btn-secondary,
+body:has(#home) .cta-secondary,
+body:has(#home) .nav-toggle {
+  background: #221017;
+  border-color: rgba(244, 63, 94, 0.48);
+  color: #fff7f8;
+}
+
+/* Crisp white ring around every SUM+ trust circle */
+body:has(#home) .hero-trust span,
+body:has(#home) .hero-trust-avatars > *,
+body:has(#home) .hero-trust-badges > *,
+body:has(#home) .trust-avatars > * {
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #0e0709;
+}
+/* =========================================================
+   POLISH: CLEAN SUM+ STRIP & WHITE LOG IN TEXT
+========================================================= */
 body:has(#home) .hero-trust-avatars,
 body:has(#home) .hero-trust-badges,
 body:has(#home) .hero-avatars,
 body:has(#home) .trust-avatars,
 body:has(#home) [class*="trust-avatar"],
 body:has(#home) [class*="avatar-stack"] {
-  display: inline-flex;
-  align-items: center;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
 }
 
 body:has(#home) .hero-trust-avatars > *,
@@ -1759,15 +1724,15 @@ body:has(#home) .hero-avatars > *,
 body:has(#home) .trust-avatars > *,
 body:has(#home) [class*="trust"] [class*="avatar"],
 body:has(#home) [class*="trust"] [class*="badge"] {
-  background: var(--lp-crimson) !important;
-  color: #ffffff !important;
-  border: 2px solid #ffffff !important;
-  box-shadow: 0 0 0 1px #0e0709 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: none !important;
 }
 
-body:has(#home) .hero-trust-avatars > * + *,
-body:has(#home) .hero-trust-badges > * + *,
-body:has(#home) .hero-avatars > * + *,
-body:has(#home) .trust-avatars > * + * {
-  margin-left: -8px !important;
+body:has(#home) .site-header a,
+body:has(#home) .site-header button,
+body:has(#home) .nav-actions a,
+body:has(#home) .nav-actions button,
+body:has(#home) .btn-login,
+body:has(#home) [class*="login"] {
+  color: #ffffff !important;
 }
