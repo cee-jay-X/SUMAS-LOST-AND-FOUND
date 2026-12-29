@@ -1583,3 +1583,64 @@ body:has(#home) {
 .trust-avatars > * + * {
   margin-left: -8px;
 }
+/* =========================================================
+   FORCE DARK CRIMSON LANDING THEME (MATCHING 2ND IMAGE)
+========================================================= */
+
+body:has(#home),
+body:has(#home) #root,
+body:has(#home) .app-shell,
+body:has(#home) .landing-page {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(190, 18, 60, 0.24), transparent 55%),
+    #0e0709 !important;
+  color: #fff7f8 !important;
+}
+
+body:has(#home) .site-header,
+body:has(#home) .site-footer,
+body:has(#home) #home,
+body:has(#home) .hero-visual,
+body:has(#home) .feature-card,
+body:has(#home) .step-card,
+body:has(#home) .showcase-card {
+  background-color: #170b0f !important;
+  border-color: rgba(251, 113, 133, 0.24) !important;
+  color: #fff7f8 !important;
+}
+
+body:has(#home) .hero h1 span,
+body:has(#home) #home h1 span,
+body:has(#home) .section-eyebrow,
+body:has(#home) .eyebrow-dot {
+  color: #fb7185 !important;
+}
+
+body:has(#home) .btn-primary,
+body:has(#home) .cta-primary,
+body:has(#home) .brand-icon {
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
+}
+
+body:has(#home) .btn-secondary,
+body:has(#home) .cta-secondary,
+body:has(#home) .nav-toggle {
+  background: #211016 !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+  color: #fff7f8 !important;
+}
+
+/* White borders on SUM+ trust circles */
+body:has(#home) .hero-trust-avatars > *,
+body:has(#home) .hero-trust-badges > *,
+body:has(#home) .hero-avatars > *,
+body:has(#home) .trust-avatars > *,
+body:has(#home) [class*="trust"] [class*="avatar"],
+body:has(#home) [class*="trust"] [class*="badge"] {
+  background: #e11d48 !important;
+  color: #ffffff !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 0 1px #0e0709 !important;
+}
