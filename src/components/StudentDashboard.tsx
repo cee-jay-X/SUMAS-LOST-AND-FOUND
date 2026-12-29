@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -273,9 +272,7 @@ function FriendshipHub({
         .select(
           "id, user_low_id, user_high_id, requested_by, status, blocked_by, created_at, updated_at"
         )
-        .or(
-          `user_low_id.eq.${user.id},user_high_id.eq.${user.id}`
-        )
+        .or(`user_low_id.eq.${user.id},user_high_id.eq.${user.id}`)
         .order("updated_at", { ascending: false }),
 
       supabase
@@ -291,45 +288,33 @@ function FriendshipHub({
     if (friendshipResult.error) throw friendshipResult.error;
     if (itemsResult.error) throw itemsResult.error;
 
-    const friendshipRows =
-      (friendshipResult.data ?? []) as Friendship[];
-
+    const friendshipRows = (friendshipResult.data ?? []) as Friendship[];
     const itemRows = (itemsResult.data ?? []) as PublicItem[];
 
     setFriendships(friendshipRows);
     setPublicItems(itemRows);
 
     const ids = new Set<string>();
-
     friendshipRows.forEach((friendship) => {
       ids.add(getOtherUserId(friendship));
     });
-
     itemRows.forEach((item) => {
       if (item.user_id !== user.id) ids.add(item.user_id);
     });
-
     ids.delete(user.id);
 
     if (ids.size > 0) {
-      const { data: profileRows, error: profileError } =
-        await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", Array.from(ids));
+      const { data: profileRows, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", Array.from(ids));
 
       if (!profileError && profileRows) {
         const nameMap: Record<string, string> = {};
-
         profileRows.forEach((profile) => {
-          nameMap[profile.id] =
-            profile.full_name || "SUMAS Student";
+          nameMap[profile.id] = profile.full_name || "SUMAS Student";
         });
-
-        setNames((previous) => ({
-          ...previous,
-          ...nameMap,
-        }));
+        setNames((previous) => ({ ...previous, ...nameMap }));
       }
     }
   };
@@ -366,8 +351,6 @@ function FriendshipHub({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
-
-  /* LOAD PRIVATE CHAT MESSAGES */
 
   useEffect(() => {
     if (!selectedFriendshipId) return;
@@ -418,20 +401,12 @@ function FriendshipHub({
         },
         (payload) => {
           if (!active) return;
-
           const incoming = payload.new as DirectMessage;
-
-          setDirectMessages((previous) => {
-            if (
-              previous.some(
-                (message) => message.id === incoming.id
-              )
-            ) {
-              return previous;
-            }
-
-            return [...previous, incoming];
-          });
+          setDirectMessages((previous) =>
+            previous.some((m) => m.id === incoming.id)
+              ? previous
+              : [...previous, incoming]
+          );
         }
       )
       .subscribe();
@@ -450,11 +425,8 @@ function FriendshipHub({
     setHubFeedback("");
 
     try {
-      const low =
-        user.id < otherUserId ? user.id : otherUserId;
-
-      const high =
-        user.id < otherUserId ? otherUserId : user.id;
+      const low = user.id < otherUserId ? user.id : otherUserId;
+      const high = user.id < otherUserId ? otherUserId : user.id;
 
       const existing = friendships.find(
         (friendship) =>
@@ -468,7 +440,6 @@ function FriendshipHub({
             "This student cannot receive a request while the block is active."
           );
         }
-
         if (existing.status === "pending") {
           throw new Error(
             existing.requested_by === user.id
@@ -476,7 +447,6 @@ function FriendshipHub({
               : "This student has already sent you a friend request."
           );
         }
-
         if (existing.status === "accepted") {
           throw new Error("You are already friends.");
         }
@@ -492,15 +462,13 @@ function FriendshipHub({
 
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from("friendships")
-          .insert({
-            user_low_id: low,
-            user_high_id: high,
-            requested_by: user.id,
-            status: "pending",
-            blocked_by: null,
-          });
+        const { error } = await supabase.from("friendships").insert({
+          user_low_id: low,
+          user_high_id: high,
+          requested_by: user.id,
+          status: "pending",
+          blocked_by: null,
+        });
 
         if (error) throw error;
       }
@@ -539,10 +507,7 @@ function FriendshipHub({
 
       if (error) throw error;
 
-      if (
-        selectedFriendshipId === friendship.id &&
-        status !== "accepted"
-      ) {
+      if (selectedFriendshipId === friendship.id && status !== "accepted") {
         setDirectMessages([]);
         setChatText("");
       }
@@ -550,10 +515,8 @@ function FriendshipHub({
       const feedbackMessages: Record<string, string> = {
         accepted: "Friend request accepted. You are now connected.",
         declined: "Friend request declined.",
-        removed:
-          "Friendship removed. Previous chat history is preserved.",
-        blocked:
-          "Student blocked. They cannot message or request you.",
+        removed: "Friendship removed. Previous chat history is preserved.",
+        blocked: "Student blocked. They cannot message or request you.",
       };
 
       setHubFeedback(feedbackMessages[status]);
@@ -569,11 +532,8 @@ function FriendshipHub({
     }
   };
 
-  const sendDirectMessage = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const sendDirectMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (
       isPreviewMode ||
       !selectedFriendship ||
@@ -601,20 +561,15 @@ function FriendshipHub({
 
       if (error) throw error;
 
-      setDirectMessages((previous) => {
-        if (previous.some((message) => message.id === data.id)) {
-          return previous;
-        }
-
-        return [...previous, data as DirectMessage];
-      });
-
+      setDirectMessages((previous) =>
+        previous.some((m) => m.id === data.id)
+          ? previous
+          : [...previous, data as DirectMessage]
+      );
       setChatText("");
     } catch (err) {
       setHubError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send message."
+        err instanceof Error ? err.message : "Unable to send message."
       );
     } finally {
       setWorkingId(null);
@@ -664,18 +619,14 @@ function FriendshipHub({
 
       if (error) throw error;
 
-      setDirectMessages((previous) => {
-        if (previous.some((message) => message.id === data.id)) {
-          return previous;
-        }
-
-        return [...previous, data as DirectMessage];
-      });
+      setDirectMessages((previous) =>
+        previous.some((m) => m.id === data.id)
+          ? previous
+          : [...previous, data as DirectMessage]
+      );
     } catch (err) {
       setHubError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send voice note."
+        err instanceof Error ? err.message : "Unable to send voice note."
       );
       throw err;
     } finally {
@@ -685,11 +636,9 @@ function FriendshipHub({
 
   const discoverItems = useMemo(() => {
     const term = search.trim().toLowerCase();
-
     return publicItems.filter((item) => {
       if (item.user_id === user.id) return false;
       if (!term) return true;
-
       return [
         item.title,
         item.description,
@@ -701,26 +650,17 @@ function FriendshipHub({
   }, [publicItems, search, user.id, names]);
 
   const incomingRequests = friendships.filter(
-    (friendship) =>
-      friendship.status === "pending" &&
-      friendship.requested_by !== user.id
+    (f) => f.status === "pending" && f.requested_by !== user.id
   );
-
   const outgoingRequests = friendships.filter(
-    (friendship) =>
-      friendship.status === "pending" &&
-      friendship.requested_by === user.id
+    (f) => f.status === "pending" && f.requested_by === user.id
   );
-
-  const acceptedFriends = friendships.filter(
-    (friendship) => friendship.status === "accepted"
-  );
-
+  const acceptedFriends = friendships.filter((f) => f.status === "accepted");
   const chatFriendships = friendships.filter(
-    (friendship) =>
-      friendship.status === "accepted" ||
-      friendship.status === "removed" ||
-      friendship.status === "blocked"
+    (f) =>
+      f.status === "accepted" ||
+      f.status === "removed" ||
+      f.status === "blocked"
   );
 
   const openChat = (friendshipId: string) => {
@@ -731,16 +671,10 @@ function FriendshipHub({
   };
 
   const renderFriendActions = (otherUserId: string) => {
-    const low =
-      user.id < otherUserId ? user.id : otherUserId;
-
-    const high =
-      user.id < otherUserId ? otherUserId : user.id;
-
+    const low = user.id < otherUserId ? user.id : otherUserId;
+    const high = user.id < otherUserId ? otherUserId : user.id;
     const friendship = friendships.find(
-      (entry) =>
-        entry.user_low_id === low &&
-        entry.user_high_id === high
+      (entry) => entry.user_low_id === low && entry.user_high_id === high
     );
 
     if (!friendship) {
@@ -751,7 +685,7 @@ function FriendshipHub({
           disabled={isPreviewMode || workingId === otherUserId}
           onClick={() => void sendFriendRequest(otherUserId)}
         >
-          {workingId === otherUserId ? "Sending..." : "＋ Add Friend"}
+          {workingId === otherUserId ? "Sending..." : "+ Add Friend"}
         </button>
       );
     }
@@ -795,7 +729,7 @@ function FriendshipHub({
         disabled={isPreviewMode || workingId === otherUserId}
         onClick={() => void sendFriendRequest(otherUserId)}
       >
-        ＋ Add Friend
+        + Add Friend
       </button>
     );
   };
@@ -806,8 +740,8 @@ function FriendshipHub({
         <div>
           <h2>Student Community</h2>
           <p>
-            Connect with other SUMAS students and chat privately
-            after accepting a friend request.
+            Connect with other SUMAS students and chat privately after accepting
+            a friend request.
           </p>
         </div>
       </div>
@@ -818,30 +752,23 @@ function FriendshipHub({
             <button
               type="button"
               key={value}
-              className={`student-hub-tab ${
-                tab === value ? "active" : ""
-              }`}
+              className={`student-hub-tab ${tab === value ? "active" : ""}`}
               onClick={() => setTab(value)}
             >
               {value}
-              {value === "Requests" &&
-                incomingRequests.length > 0 && (
-                  <span>{incomingRequests.length}</span>
-                )}
+              {value === "Requests" && incomingRequests.length > 0 && (
+                <span>{incomingRequests.length}</span>
+              )}
             </button>
           )
         )}
       </div>
 
       {hubError && <div className="student-error">{hubError}</div>}
-      {hubFeedback && (
-        <div className="student-feedback">{hubFeedback}</div>
-      )}
+      {hubFeedback && <div className="student-feedback">{hubFeedback}</div>}
 
       {loading ? (
-        <div className="student-loader">
-          Loading student community...
-        </div>
+        <div className="student-loader">Loading student community...</div>
       ) : (
         <>
           {tab === "Discover" && (
@@ -861,36 +788,27 @@ function FriendshipHub({
               ) : (
                 <div className="student-community-grid">
                   {discoverItems.map((item) => (
-                    <article
-                      className="student-community-card"
-                      key={item.id}
-                    >
+                    <article className="student-community-card" key={item.id}>
                       {item.image_url ? (
                         <img src={item.image_url} alt={item.title} />
                       ) : (
-                        <div className="student-community-placeholder">
-                          📦
-                        </div>
+                        <div className="student-community-placeholder">ITEM</div>
                       )}
 
                       <div className="student-community-body">
                         <span className="student-found-category">
                           {item.report_type.toUpperCase()} · {item.category}
                         </span>
-
                         <h3>{item.title}</h3>
                         <p>{item.description}</p>
-
                         <small>
-                          📍 {item.location || "Location not provided"}
+                          Location: {item.location || "Location not provided"}
                         </small>
                         <small>Posted {formatDate(item.created_at)}</small>
-
                         <div className="student-community-owner">
                           <span className="student-chat-avatar">S</span>
                           <span>{getName(item.user_id)}</span>
                         </div>
-
                         {renderFriendActions(item.user_id)}
                       </div>
                     </article>
@@ -903,7 +821,6 @@ function FriendshipHub({
           {tab === "Requests" && (
             <div className="student-hub-content">
               <h3>Incoming requests</h3>
-
               {incomingRequests.length === 0 ? (
                 <div className="student-empty">
                   <p>No incoming friend requests.</p>
@@ -911,14 +828,12 @@ function FriendshipHub({
               ) : (
                 incomingRequests.map((friendship) => {
                   const otherId = getOtherUserId(friendship);
-
                   return (
                     <div className="student-hub-row" key={friendship.id}>
                       <div>
                         <strong>{getName(otherId)}</strong>
                         <small>Wants to connect with you</small>
                       </div>
-
                       <div className="student-hub-actions">
                         <button
                           type="button"
@@ -932,7 +847,6 @@ function FriendshipHub({
                         >
                           Accept
                         </button>
-
                         <button
                           type="button"
                           className="student-secondary-button"
@@ -952,16 +866,13 @@ function FriendshipHub({
               )}
 
               <h3>Sent requests</h3>
-
               {outgoingRequests.length === 0 ? (
                 <p className="student-hub-muted">No outgoing requests.</p>
               ) : (
                 outgoingRequests.map((friendship) => (
                   <div className="student-hub-row" key={friendship.id}>
                     <div>
-                      <strong>
-                        {getName(getOtherUserId(friendship))}
-                      </strong>
+                      <strong>{getName(getOtherUserId(friendship))}</strong>
                       <small>Waiting for acceptance</small>
                     </div>
                     <span className="student-hub-status">Pending</span>
@@ -976,21 +887,17 @@ function FriendshipHub({
               {acceptedFriends.length === 0 ? (
                 <div className="student-empty">
                   <h3>No friends yet</h3>
-                  <p>
-                    Find students in Discover and send a friend request.
-                  </p>
+                  <p>Find students in Discover and send a friend request.</p>
                 </div>
               ) : (
                 acceptedFriends.map((friendship) => {
                   const otherId = getOtherUserId(friendship);
-
                   return (
                     <div className="student-hub-row" key={friendship.id}>
                       <div>
                         <strong>{getName(otherId)}</strong>
                         <small>Connected SUMAS student</small>
                       </div>
-
                       <div className="student-hub-actions">
                         <button
                           type="button"
@@ -999,7 +906,6 @@ function FriendshipHub({
                         >
                           Message
                         </button>
-
                         <button
                           type="button"
                           className="student-secondary-button"
@@ -1012,7 +918,6 @@ function FriendshipHub({
                         >
                           Unfriend
                         </button>
-
                         <button
                           type="button"
                           className="student-danger-button"
@@ -1032,28 +937,20 @@ function FriendshipHub({
               )}
 
               <h3>Blocked students</h3>
-
               {friendships
                 .filter(
-                  (friendship) =>
-                    friendship.status === "blocked" &&
-                    friendship.blocked_by === user.id
+                  (f) => f.status === "blocked" && f.blocked_by === user.id
                 )
                 .map((friendship) => (
                   <div className="student-hub-row" key={friendship.id}>
                     <div>
-                      <strong>
-                        {getName(getOtherUserId(friendship))}
-                      </strong>
+                      <strong>{getName(getOtherUserId(friendship))}</strong>
                       <small>Blocked by you</small>
                     </div>
-
                     <button
                       type="button"
                       className="student-secondary-button"
-                      disabled={
-                        isPreviewMode || workingId === friendship.id
-                      }
+                      disabled={isPreviewMode || workingId === friendship.id}
                       onClick={() =>
                         void updateFriendship(friendship, "removed")
                       }
@@ -1078,9 +975,7 @@ function FriendshipHub({
                       type="button"
                       key={friendship.id}
                       className={`student-hub-chat-person ${
-                        selectedFriendshipId === friendship.id
-                          ? "active"
-                          : ""
+                        selectedFriendshipId === friendship.id ? "active" : ""
                       }`}
                       onClick={() => {
                         setDirectMessages([]);
@@ -1090,9 +985,7 @@ function FriendshipHub({
                     >
                       <span className="student-chat-avatar">S</span>
                       <span>
-                        <strong>
-                          {getName(getOtherUserId(friendship))}
-                        </strong>
+                        <strong>{getName(getOtherUserId(friendship))}</strong>
                         <small>
                           {friendship.status === "accepted"
                             ? "Open private conversation"
@@ -1107,7 +1000,6 @@ function FriendshipHub({
               <div className="student-hub-chat-window">
                 {!selectedFriendship ? (
                   <div className="student-chat-placeholder">
-                    <span>💬</span>
                     <h3>Select a friend</h3>
                     <p>Your private conversation will appear here.</p>
                   </div>
@@ -1115,12 +1007,9 @@ function FriendshipHub({
                   <>
                     <div className="student-chat-header">
                       <div>
-                        <strong>
-                          {getName(selectedOtherUser || "")}
-                        </strong>
+                        <strong>{getName(selectedOtherUser || "")}</strong>
                         <small>Private student conversation</small>
                       </div>
-
                       <span className="student-hub-status">
                         {selectedFriendship.status === "accepted"
                           ? "Connected"
@@ -1135,7 +1024,6 @@ function FriendshipHub({
                         </div>
                       ) : directMessages.length === 0 ? (
                         <div className="student-chat-placeholder">
-                          <span>👋</span>
                           <h3>
                             {selectedFriendship.status === "accepted"
                               ? "Start the conversation"
@@ -1157,10 +1045,13 @@ function FriendshipHub({
                                 : "received"
                             }`}
                           >
-                            {message.message_type === "voice" && message.audio_path ? (
+                            {message.message_type === "voice" &&
+                            message.audio_path ? (
                               <VoiceNotePlayer
                                 audioPath={message.audio_path}
-                                durationSeconds={message.audio_duration_seconds}
+                                durationSeconds={
+                                  message.audio_duration_seconds
+                                }
                               />
                             ) : (
                               <p>{message.body}</p>
@@ -1178,17 +1069,12 @@ function FriendshipHub({
                       >
                         <textarea
                           value={chatText}
-                          onChange={(event) =>
-                            setChatText(event.target.value)
-                          }
+                          onChange={(event) => setChatText(event.target.value)}
                           placeholder="Write a private message..."
                           rows={2}
                           maxLength={4000}
-                          disabled={
-                            isPreviewMode || Boolean(workingId)
-                          }
+                          disabled={isPreviewMode || Boolean(workingId)}
                         />
-
                         <button
                           type="submit"
                           className="student-primary-button"
@@ -1205,16 +1091,20 @@ function FriendshipHub({
                       </form>
                     ) : (
                       <div className="student-chat-notice">
-                        This friendship is no longer active. Previous
-                        messages are preserved, but new messages cannot
-                        be sent.
+                        This friendship is no longer active. Previous messages
+                        are preserved, but new messages cannot be sent.
                       </div>
                     )}
 
                     <div className="student-hub-chat-controls">
                       {selectedFriendship.status === "accepted" && (
                         <>
-                          <VoiceNoteRecorder disabled={workingId === selectedFriendship.id} isPreviewMode={isPreviewMode} onSendVoiceNote={sendDirectVoiceNote} onPreviewBlocked={(msg) => setHubError(msg)} />
+                          <VoiceNoteRecorder
+                            disabled={workingId === selectedFriendship.id}
+                            isPreviewMode={isPreviewMode}
+                            onSendVoiceNote={sendDirectVoiceNote}
+                            onPreviewBlocked={(msg) => setHubError(msg)}
+                          />
                           <button
                             type="button"
                             className="student-secondary-button"
@@ -1231,7 +1121,6 @@ function FriendshipHub({
                           >
                             Unfriend
                           </button>
-
                           <button
                             type="button"
                             className="student-danger-button"
@@ -1279,15 +1168,13 @@ function StudentDashboard({
   isPreviewMode = false,
   onReturnToAdmin,
 }: Props) {
-  const [activeSection, setActiveSection] =
-    useState<Section>("Overview");
+  const [activeSection, setActiveSection] = useState<Section>("Overview");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
-  const [notifications, setNotifications] =
-    useState<Notification[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [foundItems, setFoundItems] = useState<FoundItem[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -1298,47 +1185,40 @@ function StudentDashboard({
 
   const [reportTitle, setReportTitle] = useState("");
   const [reportDescription, setReportDescription] = useState("");
-  const [reportCategory, setReportCategory] =
-    useState("Electronics");
-  const [reportType, setReportType] =
-    useState<"lost" | "found">("lost");
+  const [reportCategory, setReportCategory] = useState("Electronics");
+  const [reportType, setReportType] = useState<"lost" | "found">("lost");
   const [reportLocation, setReportLocation] = useState("");
   const [incidentDate, setIncidentDate] = useState("");
   const [reportImage, setReportImage] = useState<File | null>(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
-  const [selectedItem, setSelectedItem] =
-    useState<FoundItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<FoundItem | null>(null);
   const [claimDescription, setClaimDescription] = useState("");
   const [claimEvidence, setClaimEvidence] = useState("");
   const [claimSubmitting, setClaimSubmitting] = useState(false);
   const [showClaimForm, setShowClaimForm] = useState(false);
 
   const [matchItems, setMatchItems] = useState<MatchItem[]>([]);
-  const [conversations, setConversations] =
-    useState<Conversation[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [selectedConversationId, setSelectedConversationId] =
-    useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<
+    string | null
+  >(null);
   const [messageText, setMessageText] = useState("");
   const [messageLoading, setMessageLoading] = useState(false);
-  const [conversationLoading, setConversationLoading] =
-    useState(false);
+  const [conversationLoading, setConversationLoading] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [requestingConversation, setRequestingConversation] =
-    useState<string | null>(null);
+  const [requestingConversation, setRequestingConversation] = useState<
+    string | null
+  >(null);
 
   const selectedConversation =
-    conversations.find(
-      (conversation) => conversation.id === selectedConversationId
-    ) ?? null;
+    conversations.find((c) => c.id === selectedConversationId) ?? null;
 
   const itemMap = useMemo(
     () => new Map(matchItems.map((item) => [item.id, item])),
     [matchItems]
   );
-
-  /* LOAD STUDENT ACCOUNT DATA */
 
   useEffect(() => {
     let active = true;
@@ -1356,7 +1236,6 @@ function StudentDashboard({
             .select("full_name, email, matric_number, department")
             .eq("id", user.id)
             .maybeSingle(),
-
           supabase
             .from("items")
             .select(
@@ -1364,13 +1243,11 @@ function StudentDashboard({
             )
             .eq("user_id", user.id)
             .order("created_at", { ascending: false }),
-
           supabase
             .from("claims")
             .select("id, item_id, status, created_at")
             .eq("claimant_id", user.id)
             .order("created_at", { ascending: false }),
-
           supabase
             .from("notifications")
             .select("id, title, message, is_read, created_at")
@@ -1379,20 +1256,15 @@ function StudentDashboard({
         ]);
 
         if (!active) return;
-
         if (profileResult.error) throw profileResult.error;
         if (reportsResult.error) throw reportsResult.error;
         if (claimsResult.error) throw claimsResult.error;
-        if (notificationsResult.error) {
-          throw notificationsResult.error;
-        }
+        if (notificationsResult.error) throw notificationsResult.error;
 
         setProfile(profileResult.data);
         setReports((reportsResult.data ?? []) as Report[]);
         setClaims((claimsResult.data ?? []) as Claim[]);
-        setNotifications(
-          (notificationsResult.data ?? []) as Notification[]
-        );
+        setNotifications((notificationsResult.data ?? []) as Notification[]);
       } catch (err) {
         if (active) {
           setError(
@@ -1407,17 +1279,13 @@ function StudentDashboard({
     };
 
     void loadStudentData();
-
     return () => {
       active = false;
     };
   }, [user.id]);
 
-  /* LOAD FOUND ITEMS */
-
   useEffect(() => {
     if (activeSection !== "My Claims") return;
-
     let active = true;
 
     const loadFoundItems = async () => {
@@ -1431,70 +1299,53 @@ function StudentDashboard({
         .order("created_at", { ascending: false });
 
       if (!active) return;
-
       if (fetchError) {
         setError(fetchError.message);
       } else {
         setFoundItems((data ?? []) as FoundItem[]);
       }
-
       setFoundLoading(false);
     };
 
     void loadFoundItems();
-
     return () => {
       active = false;
     };
   }, [activeSection]);
 
-  /* LOAD ITEM-SPECIFIC CONVERSATIONS */
-
   useEffect(() => {
     if (activeSection !== "Messages") return;
-
     let active = true;
 
     const loadMessagingData = async () => {
       try {
-        const [itemsResult, conversationsResult] =
-          await Promise.all([
-            supabase
-              .from("items")
-              .select(
-                "id, user_id, title, description, category, report_type, location, image_url, created_at"
-              )
-              .eq("status", "published"),
-
-            supabase
-              .from("conversations")
-              .select(
-                "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
-              )
-              .or(
-                `requester_id.eq.${user.id},recipient_id.eq.${user.id}`
-              )
-              .order("updated_at", { ascending: false }),
-          ]);
+        const [itemsResult, conversationsResult] = await Promise.all([
+          supabase
+            .from("items")
+            .select(
+              "id, user_id, title, description, category, report_type, location, image_url, created_at"
+            )
+            .eq("status", "published"),
+          supabase
+            .from("conversations")
+            .select(
+              "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+            )
+            .or(`requester_id.eq.${user.id},recipient_id.eq.${user.id}`)
+            .order("updated_at", { ascending: false }),
+        ]);
 
         if (!active) return;
-
         if (itemsResult.error) throw itemsResult.error;
-        if (conversationsResult.error) {
-          throw conversationsResult.error;
-        }
+        if (conversationsResult.error) throw conversationsResult.error;
 
         setMatchItems((itemsResult.data ?? []) as MatchItem[]);
-
-        setConversations(
-          (conversationsResult.data ?? []) as Conversation[]
-        );
+        setConversations((conversationsResult.data ?? []) as Conversation[]);
 
         if (
           selectedConversationId &&
           !(conversationsResult.data ?? []).some(
-            (conversation) =>
-              conversation.id === selectedConversationId
+            (c) => c.id === selectedConversationId
           )
         ) {
           setSelectedConversationId(null);
@@ -1519,11 +1370,7 @@ function StudentDashboard({
       .channel(`conversations-list-${user.id}`)
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "conversations",
-        },
+        { event: "*", schema: "public", table: "conversations" },
         () => {
           if (active) void loadMessagingData();
         }
@@ -1537,16 +1384,8 @@ function StudentDashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, user.id, selectedConversationId]);
 
-  /* LOAD ITEM CONVERSATION MESSAGES */
-
   useEffect(() => {
-    if (
-      !selectedConversationId ||
-      activeSection !== "Messages"
-    ) {
-      return;
-    }
-
+    if (!selectedConversationId || activeSection !== "Messages") return;
     let active = true;
 
     const refreshMessages = async () => {
@@ -1559,13 +1398,11 @@ function StudentDashboard({
         .order("created_at", { ascending: true });
 
       if (!active) return;
-
       if (fetchError) {
         setError(fetchError.message);
       } else {
         setMessages((data ?? []) as Message[]);
       }
-
       setMessageLoading(false);
     };
 
@@ -1583,20 +1420,12 @@ function StudentDashboard({
         },
         (payload) => {
           if (!active) return;
-
           const newMessage = payload.new as Message;
-
-          setMessages((previous) => {
-            if (
-              previous.some(
-                (message) => message.id === newMessage.id
-              )
-            ) {
-              return previous;
-            }
-
-            return [...previous, newMessage];
-          });
+          setMessages((previous) =>
+            previous.some((m) => m.id === newMessage.id)
+              ? previous
+              : [...previous, newMessage]
+          );
         }
       )
       .subscribe();
@@ -1607,41 +1436,27 @@ function StudentDashboard({
     };
   }, [selectedConversationId, activeSection]);
 
-  const unreadCount = notifications.filter(
-    (notification) => !notification.is_read
-  ).length;
-
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
   const recoveredCount = reports.filter(
-    (report) =>
-      report.status === "recovered" ||
-      report.status === "resolved" ||
-      report.status === "returned"
+    (r) =>
+      r.status === "recovered" ||
+      r.status === "resolved" ||
+      r.status === "returned"
   ).length;
 
   const filteredFoundItems = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
     if (!search) return foundItems;
-
     return foundItems.filter((item) =>
-      [
-        item.title,
-        item.description,
-        item.category,
-        item.location,
-      ].some((value) => value?.toLowerCase().includes(search))
+      [item.title, item.description, item.category, item.location].some(
+        (value) => value?.toLowerCase().includes(search)
+      )
     );
   }, [foundItems, searchTerm]);
 
-  /* POSSIBLE LOST AND FOUND MATCHES */
-
   const possibleMatches = useMemo(() => {
-    const ownItems = matchItems.filter(
-      (item) => item.user_id === user.id
-    );
-
-    const otherItems = matchItems.filter(
-      (item) => item.user_id !== user.id
-    );
+    const ownItems = matchItems.filter((item) => item.user_id === user.id);
+    const otherItems = matchItems.filter((item) => item.user_id !== user.id);
 
     const results: {
       ownItem: MatchItem;
@@ -1658,14 +1473,12 @@ function StudentDashboard({
 
         const lostItem =
           ownItem.report_type === "lost" ? ownItem : otherItem;
-
         const foundItem =
           ownItem.report_type === "found" ? ownItem : otherItem;
 
         const alreadyExists = conversations.some(
-          (conversation) =>
-            conversation.lost_item_id === lostItem.id &&
-            conversation.found_item_id === foundItem.id
+          (c) =>
+            c.lost_item_id === lostItem.id && c.found_item_id === foundItem.id
         );
 
         if (!alreadyExists) {
@@ -1683,8 +1496,6 @@ function StudentDashboard({
     return results.sort((a, b) => b.score - a.score).slice(0, 12);
   }, [matchItems, user.id, conversations]);
 
-  /* REPORT FORM */
-
   const resetReportFields = () => {
     setReportTitle("");
     setReportDescription("");
@@ -1695,16 +1506,12 @@ function StudentDashboard({
     setReportImage(null);
   };
 
-  const submitReport = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const submitReport = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (isPreviewMode) {
       setFeedback("Report submission is disabled in Student Preview.");
       return;
     }
-
     if (
       !reportTitle.trim() ||
       !reportDescription.trim() ||
@@ -1713,7 +1520,6 @@ function StudentDashboard({
       setFeedback("Please complete all required fields.");
       return;
     }
-
     if (reportImage && reportImage.size > 5 * 1024 * 1024) {
       setFeedback("Your image must be smaller than 5 MB.");
       return;
@@ -1725,36 +1531,23 @@ function StudentDashboard({
 
     try {
       let imageUrl: string | null = null;
-
       if (reportImage) {
-        const extension = reportImage.name
-          .split(".")
-          .pop()
-          ?.toLowerCase();
-
-        if (
-          !["jpg", "jpeg", "png", "webp"].includes(extension ?? "")
-        ) {
-          throw new Error(
-            "Only JPG, PNG, and WEBP images are allowed."
-          );
+        const extension = reportImage.name.split(".").pop()?.toLowerCase();
+        if (!["jpg", "jpeg", "png", "webp"].includes(extension ?? "")) {
+          throw new Error("Only JPG, PNG, and WEBP images are allowed.");
         }
-
         const filePath = `${user.id}/${Date.now()}.${extension}`;
-
         const { error: uploadError } = await supabase.storage
           .from("item-images")
           .upload(filePath, reportImage, {
             cacheControl: "3600",
             upsert: false,
           });
-
         if (uploadError) throw uploadError;
 
         const { data: publicUrlData } = supabase.storage
           .from("item-images")
           .getPublicUrl(filePath);
-
         imageUrl = publicUrlData.publicUrl;
       }
 
@@ -1779,33 +1572,24 @@ function StudentDashboard({
       if (insertError) throw insertError;
 
       setReports((previous) => [data as Report, ...previous]);
-
       resetReportFields();
       setFeedback("Your report has been submitted successfully.");
       setActiveSection("My Reports");
     } catch (err) {
       setFeedback(
-        err instanceof Error
-          ? err.message
-          : "Unable to submit your report."
+        err instanceof Error ? err.message : "Unable to submit your report."
       );
     } finally {
       setReportSubmitting(false);
     }
   };
 
-  /* CLAIM FORM */
-
-  const submitClaim = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const submitClaim = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (isPreviewMode) {
       setFeedback("Claim submission is disabled in Student Preview.");
       return;
     }
-
     if (!selectedItem || !claimDescription.trim()) {
       setFeedback("Please describe why this item belongs to you.");
       return;
@@ -1831,7 +1615,6 @@ function StudentDashboard({
       if (insertError) throw insertError;
 
       setClaims((previous) => [data as Claim, ...previous]);
-
       setSelectedItem(null);
       setShowClaimForm(false);
       setClaimDescription("");
@@ -1840,20 +1623,15 @@ function StudentDashboard({
       setActiveSection("My Claims");
     } catch (err) {
       setFeedback(
-        err instanceof Error
-          ? err.message
-          : "Unable to submit your claim."
+        err instanceof Error ? err.message : "Unable to submit your claim."
       );
     } finally {
       setClaimSubmitting(false);
     }
   };
 
-  /* NOTIFICATIONS */
-
   const markNotificationRead = async (notificationId: string) => {
     if (isPreviewMode) return;
-
     const { error: updateError } = await supabase
       .from("notifications")
       .update({ is_read: true })
@@ -1866,15 +1644,9 @@ function StudentDashboard({
     }
 
     setNotifications((previous) =>
-      previous.map((notification) =>
-        notification.id === notificationId
-          ? { ...notification, is_read: true }
-          : notification
-      )
+      previous.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n))
     );
   };
-
-  /* ITEM CONVERSATION REQUEST */
 
   const requestConversation = async (match: {
     lostItemId: string;
@@ -1882,32 +1654,28 @@ function StudentDashboard({
     otherUserId: string;
   }) => {
     if (isPreviewMode) return;
-
     const key = match.lostItemId + match.foundItemId;
-
     setRequestingConversation(key);
     setError("");
     setFeedback("");
 
     try {
-      const { data: existing, error: existingError } =
-        await supabase
-          .from("conversations")
-          .select(
-            "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
-          )
-          .eq("lost_item_id", match.lostItemId)
-          .eq("found_item_id", match.foundItemId)
-          .maybeSingle();
+      const { data: existing, error: existingError } = await supabase
+        .from("conversations")
+        .select(
+          "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
+        )
+        .eq("lost_item_id", match.lostItemId)
+        .eq("found_item_id", match.foundItemId)
+        .maybeSingle();
 
       if (existingError) throw existingError;
 
       if (existing) {
         setConversations((previous) => [
           existing as Conversation,
-          ...previous.filter((item) => item.id !== existing.id),
+          ...previous.filter((c) => c.id !== existing.id),
         ]);
-
         setMessages([]);
         setMessageLoading(true);
         setSelectedConversationId(existing.id);
@@ -1932,12 +1700,7 @@ function StudentDashboard({
       if (insertError) throw insertError;
 
       const newConversation = data as Conversation;
-
-      setConversations((previous) => [
-        newConversation,
-        ...previous,
-      ]);
-
+      setConversations((previous) => [newConversation, ...previous]);
       setMessages([]);
       setMessageLoading(true);
       setSelectedConversationId(newConversation.id);
@@ -1953,23 +1716,17 @@ function StudentDashboard({
     }
   };
 
-  /* UPDATE ITEM CONVERSATION STATUS */
-
   const updateConversationStatus = async (
     conversation: Conversation,
     status: "active" | "rejected" | "closed"
   ) => {
     if (isPreviewMode) return;
-
     setError("");
     setFeedback("");
 
     const { data, error: updateError } = await supabase
       .from("conversations")
-      .update({
-        status,
-        updated_at: new Date().toISOString(),
-      })
+      .update({ status, updated_at: new Date().toISOString() })
       .eq("id", conversation.id)
       .select(
         "id, lost_item_id, found_item_id, requester_id, recipient_id, status, created_at, updated_at"
@@ -1982,13 +1739,8 @@ function StudentDashboard({
     }
 
     setConversations((previous) =>
-      previous.map((item) =>
-        item.id === conversation.id
-          ? (data as Conversation)
-          : item
-      )
+      previous.map((c) => (c.id === conversation.id ? (data as Conversation) : c))
     );
-
     setFeedback(
       status === "active"
         ? "Conversation accepted. You can now exchange messages."
@@ -1998,16 +1750,16 @@ function StudentDashboard({
     );
   };
 
-  /* SEND ITEM CONVERSATION MESSAGE */
-
-  const sendMessage = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    if (isPreviewMode || !selectedConversation) return;
-    if (selectedConversation.status !== "active") return;
-    if (!messageText.trim()) return;
+    if (
+      isPreviewMode ||
+      !selectedConversation ||
+      selectedConversation.status !== "active" ||
+      !messageText.trim()
+    ) {
+      return;
+    }
 
     setSendingMessage(true);
     setError("");
@@ -2027,20 +1779,15 @@ function StudentDashboard({
 
       if (insertError) throw insertError;
 
-      setMessages((previous) => {
-        if (previous.some((message) => message.id === data.id)) {
-          return previous;
-        }
-
-        return [...previous, data as Message];
-      });
-
+      setMessages((previous) =>
+        previous.some((m) => m.id === data.id)
+          ? previous
+          : [...previous, data as Message]
+      );
       setMessageText("");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to send your message."
+        err instanceof Error ? err.message : "Unable to send your message."
       );
     } finally {
       setSendingMessage(false);
@@ -2052,8 +1799,13 @@ function StudentDashboard({
     durationSeconds: number;
     mimeType: string;
   }) => {
-    if (isPreviewMode || !selectedConversation) return;
-    if (selectedConversation.status !== "active") return;
+    if (
+      isPreviewMode ||
+      !selectedConversation ||
+      selectedConversation.status !== "active"
+    ) {
+      return;
+    }
 
     setSendingMessage(true);
     setError("");
@@ -2085,13 +1837,11 @@ function StudentDashboard({
 
       if (insertError) throw insertError;
 
-      setMessages((previous) => {
-        if (previous.some((message) => message.id === data.id)) {
-          return previous;
-        }
-
-        return [...previous, data as Message];
-      });
+      setMessages((previous) =>
+        previous.some((m) => m.id === data.id)
+          ? previous
+          : [...previous, data as Message]
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -2104,35 +1854,26 @@ function StudentDashboard({
     }
   };
 
-  /* REPORT FORM UI */
-
   const renderReportForm = () => (
     <form className="student-form" onSubmit={submitReport}>
       <div className="student-form-heading">
         <div>
           <h3>Submit an item report</h3>
-          <p>
-            Provide accurate information to help locate the item.
-          </p>
+          <p>Provide accurate information to help locate the item.</p>
         </div>
       </div>
 
       <div className="student-choice-row">
         <button
           type="button"
-          className={`student-choice ${
-            reportType === "lost" ? "active" : ""
-          }`}
+          className={`student-choice ${reportType === "lost" ? "active" : ""}`}
           onClick={() => setReportType("lost")}
         >
           I lost an item
         </button>
-
         <button
           type="button"
-          className={`student-choice ${
-            reportType === "found" ? "active" : ""
-          }`}
+          className={`student-choice ${reportType === "found" ? "active" : ""}`}
           onClick={() => setReportType("found")}
         >
           I found an item
@@ -2192,9 +1933,7 @@ function StudentDashboard({
         Description *
         <textarea
           value={reportDescription}
-          onChange={(event) =>
-            setReportDescription(event.target.value)
-          }
+          onChange={(event) => setReportDescription(event.target.value)}
           placeholder="Describe the item, including identifying features..."
           rows={4}
           required
@@ -2231,19 +1970,13 @@ function StudentDashboard({
     </form>
   );
 
-  /* OVERVIEW */
-
   const renderOverview = () => (
     <>
       <div className="student-welcome">
         <div>
           <span className="student-eyebrow">STUDENT PORTAL</span>
-          <h1>
-            Welcome, {profile?.full_name?.split(" ")[0] || "Student"}
-          </h1>
-          <p>
-            Manage your lost and found reports from one place.
-          </p>
+          <h1>Welcome, {profile?.full_name?.split(" ")[0] || "Student"}</h1>
+          <p>Manage your lost and found reports from one place.</p>
         </div>
         <div className="student-date">
           {formatDate(new Date().toISOString())}
@@ -2255,45 +1988,40 @@ function StudentDashboard({
           className="student-primary-button"
           onClick={() => setActiveSection("My Reports")}
         >
-          Report an item <span className="action-arrow">→</span>
+          Report an item <span className="action-arrow">-&gt;</span>
         </button>
-
         <button
           className="student-secondary-button"
           onClick={() => setActiveSection("My Claims")}
         >
-          Browse found items <span className="action-arrow">→</span>
+          Browse found items <span className="action-arrow">-&gt;</span>
         </button>
-
         <button
           className="student-secondary-button"
           onClick={() => setActiveSection("Messages")}
         >
-          Open messages <span className="action-arrow">→</span>
+          Open messages <span className="action-arrow">-&gt;</span>
         </button>
       </div>
 
       <div className="student-stats-grid">
         <div className="student-stat-card">
-          <div className="student-stat-icon">📦</div>
+          <div className="student-stat-icon">R</div>
           <strong>{reports.length}</strong>
           <span>Total reports</span>
         </div>
-
         <div className="student-stat-card">
-          <div className="student-stat-icon">🔎</div>
+          <div className="student-stat-icon">C</div>
           <strong>{claims.length}</strong>
           <span>Claims submitted</span>
         </div>
-
         <div className="student-stat-card">
-          <div className="student-stat-icon">✓</div>
+          <div className="student-stat-icon">OK</div>
           <strong>{recoveredCount}</strong>
           <span>Resolved reports</span>
         </div>
-
         <div className="student-stat-card">
-          <div className="student-stat-icon">🔔</div>
+          <div className="student-stat-icon">N</div>
           <strong>{unreadCount}</strong>
           <span>Unread notifications</span>
         </div>
@@ -2305,7 +2033,6 @@ function StudentDashboard({
             <h2>Recent reports</h2>
             <p>Your latest lost and found submissions.</p>
           </div>
-
           <button
             className="student-text-button"
             onClick={() => setActiveSection("My Reports")}
@@ -2316,7 +2043,6 @@ function StudentDashboard({
 
         {reports.length === 0 ? (
           <div className="student-empty">
-            <span>📭</span>
             <h3>No reports yet</h3>
             <p>Your submitted reports will appear here.</p>
           </div>
@@ -2324,7 +2050,7 @@ function StudentDashboard({
           <div className="student-record-list">
             {reports.slice(0, 5).map((report) => (
               <div className="student-record" key={report.id}>
-                <div className="record-icon">📦</div>
+                <div className="record-icon">R</div>
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
@@ -2332,9 +2058,7 @@ function StudentDashboard({
                     {formatDate(report.created_at)}
                   </span>
                 </div>
-                <span
-                  className={`record-status status-${report.status}`}
-                >
+                <span className={`record-status status-${report.status}`}>
                   {statusLabel(report.status)}
                 </span>
               </div>
@@ -2344,8 +2068,6 @@ function StudentDashboard({
       </section>
     </>
   );
-
-  /* MY REPORTS */
 
   const renderReports = () => (
     <>
@@ -2374,7 +2096,7 @@ function StudentDashboard({
           <div className="student-record-list">
             {reports.map((report) => (
               <div className="student-record" key={report.id}>
-                <div className="record-icon">📦</div>
+                <div className="record-icon">R</div>
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
@@ -2383,9 +2105,7 @@ function StudentDashboard({
                   </span>
                   {report.location && <small>{report.location}</small>}
                 </div>
-                <span
-                  className={`record-status status-${report.status}`}
-                >
+                <span className={`record-status status-${report.status}`}>
                   {statusLabel(report.status)}
                 </span>
               </div>
@@ -2395,8 +2115,6 @@ function StudentDashboard({
       </section>
     </>
   );
-
-  /* MY CLAIMS */
 
   const renderClaims = () => (
     <>
@@ -2431,18 +2149,15 @@ function StudentDashboard({
               {item.image_url ? (
                 <img src={item.image_url} alt={item.title} />
               ) : (
-                <div className="student-found-placeholder">📦</div>
+                <div className="student-found-placeholder">ITEM</div>
               )}
 
               <div className="student-found-content">
-                <span className="student-found-category">
-                  {item.category}
-                </span>
+                <span className="student-found-category">{item.category}</span>
                 <h3>{item.title}</h3>
                 <p>{item.description}</p>
-                <span>📍 {item.location}</span>
+                <span>Location: {item.location}</span>
                 <small>Reported {formatDate(item.created_at)}</small>
-
                 <button
                   type="button"
                   className="student-primary-button"
@@ -2468,7 +2183,6 @@ function StudentDashboard({
                 <h2>Claim item</h2>
                 <p>{selectedItem.title}</p>
               </div>
-
               <button
                 type="button"
                 className="student-text-button"
@@ -2486,9 +2200,7 @@ function StudentDashboard({
               <textarea
                 rows={4}
                 value={claimDescription}
-                onChange={(event) =>
-                  setClaimDescription(event.target.value)
-                }
+                onChange={(event) => setClaimDescription(event.target.value)}
                 placeholder="Describe identifying details..."
                 required
                 disabled={isPreviewMode}
@@ -2500,9 +2212,7 @@ function StudentDashboard({
               <textarea
                 rows={3}
                 value={claimEvidence}
-                onChange={(event) =>
-                  setClaimEvidence(event.target.value)
-                }
+                onChange={(event) => setClaimEvidence(event.target.value)}
                 placeholder="Provide additional proof for management..."
                 disabled={isPreviewMode}
               />
@@ -2539,14 +2249,12 @@ function StudentDashboard({
           <div className="student-record-list">
             {claims.map((claim) => (
               <div className="student-record" key={claim.id}>
-                <div className="record-icon">🔎</div>
+                <div className="record-icon">C</div>
                 <div className="record-main">
                   <strong>Claim reference</strong>
                   <span>{formatDate(claim.created_at)}</span>
                 </div>
-                <span
-                  className={`record-status status-${claim.status}`}
-                >
+                <span className={`record-status status-${claim.status}`}>
                   {statusLabel(claim.status)}
                 </span>
               </div>
@@ -2557,38 +2265,30 @@ function StudentDashboard({
     </>
   );
 
-  /* MESSAGES */
-
   const renderMessages = () => {
     const getItem = (id: string) => itemMap.get(id);
 
     const getConversationTitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-
       return lostItem?.title || foundItem?.title || "Item conversation";
     };
 
     const getConversationSubtitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-
-      return `${lostItem?.title || "Lost item"} · ${
-        foundItem?.title || "Found item"
-      }`;
+      return `${lostItem?.title || "Lost item"} · ${foundItem?.title || "Found item"}`;
     };
 
     return (
       <>
         <div className="student-welcome">
           <div>
-            <span className="student-eyebrow">
-              STUDENT COMMUNICATION
-            </span>
+            <span className="student-eyebrow">STUDENT COMMUNICATION</span>
             <h1>Messages & Community</h1>
             <p>
-              Connect with students, manage friend requests and discuss
-              possible lost-and-found matches.
+              Connect with students, manage friend requests and discuss possible
+              lost-and-found matches.
             </p>
           </div>
         </div>
@@ -2600,8 +2300,8 @@ function StudentDashboard({
             <div>
               <h2>Possible item matches</h2>
               <p>
-                Suggestions based on your published reports and other
-                students' reports.
+                Suggestions based on your published reports and other students'
+                reports.
               </p>
             </div>
             <span className="student-count">
@@ -2610,36 +2310,27 @@ function StudentDashboard({
           </div>
 
           {conversationLoading ? (
-            <div className="student-loader">
-              Checking possible matches...
-            </div>
+            <div className="student-loader">Checking possible matches...</div>
           ) : possibleMatches.length === 0 ? (
             <div className="student-empty">
-              <span>🔍</span>
               <h3>No possible matches found</h3>
               <p>
-                When a published report resembles another student's
-                report, it may appear here.
+                When a published report resembles another student's report, it
+                may appear here.
               </p>
             </div>
           ) : (
             <div className="student-match-grid">
               {possibleMatches.map((match) => {
-                const matchKey =
-                  match.lostItemId + match.foundItemId;
-
+                const matchKey = match.lostItemId + match.foundItemId;
                 return (
                   <article className="student-match-card" key={matchKey}>
-                    <div className="student-match-label">
-                      POSSIBLE MATCH
-                    </div>
+                    <div className="student-match-label">POSSIBLE MATCH</div>
                     <h3>{match.otherItem.title}</h3>
                     <p>{match.otherItem.description}</p>
-
                     <div className="student-match-details">
                       <span>
-                        <strong>Category:</strong>{" "}
-                        {match.otherItem.category}
+                        <strong>Category:</strong> {match.otherItem.category}
                       </span>
                       <span>
                         <strong>Location:</strong>{" "}
@@ -2650,19 +2341,15 @@ function StudentDashboard({
                         {match.otherItem.report_type}
                       </span>
                     </div>
-
                     <p className="student-match-disclaimer">
-                      A suggested match is not proof of ownership.
-                      Verify identifying details before arranging
-                      collection.
+                      A suggested match is not proof of ownership. Verify
+                      identifying details before arranging collection.
                     </p>
-
                     <button
                       type="button"
                       className="student-primary-button"
                       disabled={
-                        isPreviewMode ||
-                        requestingConversation === matchKey
+                        isPreviewMode || requestingConversation === matchKey
                       }
                       onClick={() =>
                         void requestConversation({
@@ -2687,9 +2374,7 @@ function StudentDashboard({
           <div className="student-card-heading">
             <div>
               <h2>Item conversations</h2>
-              <p>
-                Existing conversations connected to specific reports.
-              </p>
+              <p>Existing conversations connected to specific reports.</p>
             </div>
             <span className="student-count">
               {conversations.length} conversations
@@ -2698,11 +2383,8 @@ function StudentDashboard({
 
           {conversations.length === 0 ? (
             <div className="student-empty">
-              <span>💬</span>
               <h3>No item conversations yet</h3>
-              <p>
-                Request a conversation from a possible item match.
-              </p>
+              <p>Request a conversation from a possible item match.</p>
             </div>
           ) : (
             <div className="student-conversation-layout">
@@ -2711,9 +2393,7 @@ function StudentDashboard({
                   <button
                     type="button"
                     className={`student-conversation-item ${
-                      selectedConversationId === conversation.id
-                        ? "active"
-                        : ""
+                      selectedConversationId === conversation.id ? "active" : ""
                     }`}
                     key={conversation.id}
                     onClick={() => {
@@ -2722,14 +2402,10 @@ function StudentDashboard({
                       setSelectedConversationId(conversation.id);
                     }}
                   >
-                    <span className="student-chat-avatar">💬</span>
+                    <span className="student-chat-avatar">M</span>
                     <span className="student-conversation-info">
-                      <strong>
-                        {getConversationTitle(conversation)}
-                      </strong>
-                      <small>
-                        {getConversationSubtitle(conversation)}
-                      </small>
+                      <strong>{getConversationTitle(conversation)}</strong>
+                      <small>{getConversationSubtitle(conversation)}</small>
                       <span
                         className={`student-chat-status status-${conversation.status}`}
                       >
@@ -2743,7 +2419,6 @@ function StudentDashboard({
               <div className="student-chat-window">
                 {!selectedConversation ? (
                   <div className="student-chat-placeholder">
-                    <span>💬</span>
                     <h3>Select a conversation</h3>
                     <p>Your private messages will appear here.</p>
                   </div>
@@ -2781,9 +2456,7 @@ function StudentDashboard({
                       <div className="student-request-panel">
                         {selectedConversation.recipient_id === user.id ? (
                           <>
-                            <strong>
-                              Conversation request received
-                            </strong>
+                            <strong>Conversation request received</strong>
                             <p>
                               Another student wants to discuss a possible
                               match with you.
@@ -2821,8 +2494,8 @@ function StudentDashboard({
                           <>
                             <strong>Request sent</strong>
                             <p>
-                              Waiting for the other student to accept
-                              your conversation request.
+                              Waiting for the other student to accept your
+                              conversation request.
                             </p>
                           </>
                         )}
@@ -2848,7 +2521,6 @@ function StudentDashboard({
                         </div>
                       ) : messages.length === 0 ? (
                         <div className="student-chat-placeholder">
-                          <span>👋</span>
                           <h3>No messages yet</h3>
                           <p>
                             Once the request is accepted, you can start
@@ -2865,10 +2537,13 @@ function StudentDashboard({
                                 : "received"
                             }`}
                           >
-                            {message.message_type === "voice" && message.audio_path ? (
+                            {message.message_type === "voice" &&
+                            message.audio_path ? (
                               <VoiceNotePlayer
                                 audioPath={message.audio_path}
-                                durationSeconds={message.audio_duration_seconds}
+                                durationSeconds={
+                                  message.audio_duration_seconds
+                                }
                               />
                             ) : (
                               <p>{message.body}</p>
@@ -2893,9 +2568,7 @@ function StudentDashboard({
                             placeholder="Write a message..."
                             rows={2}
                             maxLength={4000}
-                            disabled={
-                              isPreviewMode || sendingMessage
-                            }
+                            disabled={isPreviewMode || sendingMessage}
                           />
                           <button
                             type="submit"
@@ -2909,8 +2582,12 @@ function StudentDashboard({
                             {sendingMessage ? "Sending..." : "Send"}
                           </button>
                         </form>
-                        <VoiceNoteRecorder disabled={sendingMessage} isPreviewMode={isPreviewMode} onSendVoiceNote={sendItemVoiceNote} onPreviewBlocked={(msg) => setError(msg)} />
-
+                        <VoiceNoteRecorder
+                          disabled={sendingMessage}
+                          isPreviewMode={isPreviewMode}
+                          onSendVoiceNote={sendItemVoiceNote}
+                          onPreviewBlocked={(msg) => setError(msg)}
+                        />
                         <button
                           type="button"
                           className="student-close-conversation"
@@ -2942,8 +2619,6 @@ function StudentDashboard({
     );
   };
 
-  /* NOTIFICATIONS */
-
   const renderNotifications = () => (
     <>
       <div className="student-welcome">
@@ -2969,20 +2644,17 @@ function StudentDashboard({
                 }`}
                 key={notification.id}
               >
-                <div className="record-icon">🔔</div>
+                <div className="record-icon">N</div>
                 <div className="record-main">
                   <strong>{notification.title}</strong>
                   <span>{notification.message}</span>
                   <small>{formatDate(notification.created_at)}</small>
                 </div>
-
                 {!notification.is_read && (
                   <button
                     type="button"
                     className="student-text-button"
-                    onClick={() =>
-                      void markNotificationRead(notification.id)
-                    }
+                    onClick={() => void markNotificationRead(notification.id)}
                     disabled={isPreviewMode}
                   >
                     Mark read
@@ -2996,8 +2668,6 @@ function StudentDashboard({
     </>
   );
 
-  /* PROFILE */
-
   const renderProfile = () => (
     <>
       <div className="student-welcome">
@@ -3010,11 +2680,8 @@ function StudentDashboard({
 
       <section className="student-content-card student-profile">
         <div className="student-profile-avatar">
-          {(profile?.full_name || user.email || "S")
-            .charAt(0)
-            .toUpperCase()}
+          {(profile?.full_name || user.email || "S").charAt(0).toUpperCase()}
         </div>
-
         <h2>{profile?.full_name || "Student"}</h2>
         <p>{profile?.email || user.email}</p>
 
@@ -3025,37 +2692,37 @@ function StudentDashboard({
           </div>
           <div>
             <span>Email address</span>
-            <strong>
-              {profile?.email || user.email || "Not provided"}
-            </strong>
+            <strong>{profile?.email || user.email || "Not provided"}</strong>
           </div>
           <div>
             <span>Matric number</span>
-            <strong>
-              {profile?.matric_number || "Not provided"}
-            </strong>
+            <strong>{profile?.matric_number || "Not provided"}</strong>
           </div>
           <div>
             <span>Department</span>
-            <strong>
-              {profile?.department || "Not provided"}
-            </strong>
+            <strong>{profile?.department || "Not provided"}</strong>
           </div>
         </div>
       </section>
     </>
   );
 
-  /* MAIN DASHBOARD LAYOUT */
-
   return (
-    <div className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}>`r`n      <div className="student-sidebar-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+    <div
+      className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}
+    >
+      <div
+        className="student-sidebar-backdrop"
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+      />
+
       <aside className="student-sidebar">
         <div className="student-brand">
           <div className="student-brand-icon">S</div>
           <div>
             <strong>SUMAS</strong>
-            <span>Lost & Found</span>
+            <span>Lost &amp; Found</span>
           </div>
         </div>
 
@@ -3078,34 +2745,25 @@ function StudentDashboard({
             >
               <span className="student-nav-icon">
                 {section === "Overview"
-                  ? "⌂"
+                  ? "01"
                   : section === "My Reports"
-                    ? "▤"
+                    ? "02"
                     : section === "My Claims"
-                      ? "⌕"
+                      ? "03"
                       : section === "Messages"
-                        ? "✉"
+                        ? "04"
                         : section === "Notifications"
-                          ? "♧"
-                          : "◎"}
+                          ? "05"
+                          : "06"}
               </span>
-
               <span>{section}</span>
-
               {section === "Notifications" && unreadCount > 0 && (
-                <span className="notification-badge">
-                  {unreadCount}
-                </span>
+                <span className="notification-badge">{unreadCount}</span>
               )}
-
               {section === "Messages" &&
                 conversations.some(
-                  (conversation) =>
-                    conversation.status === "pending" &&
-                    conversation.recipient_id === user.id
-                ) && (
-                  <span className="notification-badge">!</span>
-                )}
+                  (c) => c.status === "pending" && c.recipient_id === user.id
+                ) && <span className="notification-badge">!</span>}
             </button>
           ))}
         </nav>
@@ -3114,9 +2772,12 @@ function StudentDashboard({
           <button
             type="button"
             className="student-home-button"
-            onClick={() => { setDrawerOpen(false); onViewHome(); }}
+            onClick={() => {
+              setDrawerOpen(false);
+              onViewHome();
+            }}
           >
-            ← Public homepage
+            &lt;- Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -3134,7 +2795,10 @@ function StudentDashboard({
           <button
             type="button"
             className="student-logout"
-            onClick={() => { setDrawerOpen(false); onSignOut(); }}
+            onClick={() => {
+              setDrawerOpen(false);
+              onSignOut();
+            }}
           >
             Sign out
           </button>
@@ -3147,22 +2811,31 @@ function StudentDashboard({
             <div>
               <strong>Student Preview Mode</strong>
               <span>
-                You are viewing the student interface as the owner.
-                Student submissions and messaging actions are disabled.
+                You are viewing the student interface as the owner. Student
+                submissions and messaging actions are disabled.
               </span>
             </div>
-
             <button
               type="button"
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              ← Return to Admin
+              &lt;- Return to Admin
             </button>
           </div>
         )}
 
-        <header className="student-topbar">`r`n          <div className="student-topbar-left">`r`n            <button type="button" className="student-menu-toggle" aria-label="Toggle navigation menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((prev) => !prev)}>Menu</button>
+        <header className="student-topbar">
+          <div className="student-topbar-left">
+            <button
+              type="button"
+              className="student-menu-toggle"
+              aria-label="Toggle navigation menu"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((prev) => !prev)}
+            >
+              Menu
+            </button>
             <span className="online-dot" />
             Student Portal
           </div>
@@ -3173,28 +2846,23 @@ function StudentDashboard({
 
         <div className="student-page-content">
           {loading ? (
-            <div className="student-loading">
-              Loading your dashboard...
-            </div>
+            <div className="student-loading">Loading your dashboard...</div>
           ) : (
             <>
               {error && <div className="student-error">{error}</div>}
-              {feedback && (
-                <div className="student-feedback">{feedback}</div>
-              )}
+              {feedback && <div className="student-feedback">{feedback}</div>}
 
               {activeSection === "Overview" && renderOverview()}
               {activeSection === "My Reports" && renderReports()}
               {activeSection === "My Claims" && renderClaims()}
               {activeSection === "Messages" && renderMessages()}
-              {activeSection === "Notifications" &&
-                renderNotifications()}
+              {activeSection === "Notifications" && renderNotifications()}
               {activeSection === "My Profile" && renderProfile()}
             </>
           )}
 
           <footer className="student-dashboard-footer">
-            SUMAS Lost & Found · Student Portal
+            SUMAS Lost &amp; Found · Student Portal
           </footer>
         </div>
       </main>
@@ -3203,11 +2871,3 @@ function StudentDashboard({
 }
 
 export default StudentDashboard;
-
-
-
-
-
-
-
-
