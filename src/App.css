@@ -1485,3 +1485,78 @@ video {
     padding: 18px;
   }
 }
+/* =========================================================
+   CRIMSON / DARK ESPRESSO PUBLIC HOMEPAGE THEME
+========================================================= */
+
+.app-shell,
+.landing-page,
+#home {
+  --lp-bg: #0e0709;
+  --lp-surface: #170b0f;
+  --lp-surface-elevated: #221017;
+  --lp-border: rgba(251, 113, 133, 0.24);
+  --lp-border-strong: rgba(244, 63, 94, 0.48);
+  --lp-text: #fff7f8;
+  --lp-text-muted: #d6c3c8;
+  --lp-accent: #e11d48;
+  --lp-accent-hover: #be123c;
+  --lp-accent-glow: rgba(225, 29, 72, 0.26);
+}
+
+body:has(#home) {
+  background:
+    radial-gradient(circle at 50% 14%, rgba(190, 18, 60, 0.24), transparent 52%),
+    #0e0709;
+  color: #fff7f8;
+}
+
+#home,
+.site-header,
+.site-footer,
+.hero-visual,
+.feature-card,
+.step-card,
+.showcase-card {
+  background-color: #170b0f;
+  border-color: rgba(251, 113, 133, 0.24);
+  color: #fff7f8;
+}
+
+#home h1 span,
+.hero h1 span,
+.section-eyebrow,
+.eyebrow-dot,
+.brand-mark span {
+  color: #fb7185;
+}
+
+.btn-primary,
+.cta-primary,
+.brand-icon {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.btn-primary:hover,
+.cta-primary:hover {
+  background: #be123c;
+  border-color: #be123c;
+}
+
+.btn-secondary,
+.cta-secondary,
+.nav-toggle {
+  background: #221017;
+  border-color: rgba(244, 63, 94, 0.48);
+  color: #fff7f8;
+}
+
+.hero p,
+.hero-description,
+.section-subtitle,
+.hero-trust p,
+.site-footer p {
+  color: #d6c3c8;
+}
