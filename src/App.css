@@ -1485,220 +1485,115 @@ video {
     padding: 18px;
   }
 }
+
 /* =========================================================
-   CRIMSON / DARK ESPRESSO PUBLIC HOMEPAGE THEME
+   UNIFIED DARK ESPRESSO-CRIMSON LANDING THEME (PC + MOBILE)
 ========================================================= */
-
-.app-shell,
-.landing-page,
-#home {
-  --lp-bg: #0e0709;
-  --lp-surface: #170b0f;
-  --lp-surface-elevated: #221017;
-  --lp-border: rgba(251, 113, 133, 0.24);
-  --lp-border-strong: rgba(244, 63, 94, 0.48);
-  --lp-text: #fff7f8;
-  --lp-text-muted: #d6c3c8;
-  --lp-accent: #e11d48;
-  --lp-accent-hover: #be123c;
-  --lp-accent-glow: rgba(225, 29, 72, 0.26);
-}
-
-body:has(#home) {
+.app {
   background:
-    radial-gradient(circle at 50% 14%, rgba(190, 18, 60, 0.24), transparent 52%),
+    radial-gradient(ellipse 85% 55% at 55% 22%, rgba(190, 18, 60, 0.24), transparent 62%),
     #0e0709;
   color: #fff7f8;
 }
 
-#home,
-.site-header,
-.site-footer,
-.hero-visual,
-.feature-card,
+.navbar {
+  background: rgba(14, 7, 9, 0.92);
+  border-bottom-color: rgba(251, 113, 133, 0.24);
+}
+
+.brand,
+.brand-name,
+.nav-links a {
+  color: #fff7f8;
+}
+
+.login-btn {
+  background: #170b0f;
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #ffffff;
+}
+
+.hero {
+  background:
+    radial-gradient(ellipse 80% 55% at 75% 35%, rgba(225, 29, 72, 0.2), transparent 60%),
+    #0e0709;
+}
+
+.hero h1,
+.section-heading h2,
+.how-section h2 {
+  color: #ffffff;
+}
+
+.hero h1 span,
+.section-heading h2 span,
+.eyebrow,
+.live-indicator {
+  color: #fb7185;
+  background: none;
+  -webkit-text-fill-color: #fb7185;
+}
+
+.hero-description,
+.hero-trust p,
+.section-heading p {
+  color: #d6c3c8;
+}
+
+.secondary-btn,
+.view-all-btn,
+.mobile-menu-btn {
+  background: #170b0f;
+  border-color: rgba(244, 63, 94, 0.42);
+  color: #fff7f8;
+}
+
+.avatar-stack {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.avatar-stack span {
+  background: #e11d48;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+
+.browse-section,
+.how-section {
+  background: #0e0709;
+}
+
+.search-panel,
+.item-card,
 .step-card,
-.showcase-card {
-  background-color: #170b0f;
+.visual-card,
+.floating-card {
+  background: #170b0f;
   border-color: rgba(251, 113, 133, 0.24);
   color: #fff7f8;
 }
 
-#home h1 span,
-.hero h1 span,
-.section-eyebrow,
-.eyebrow-dot,
-.brand-mark span {
-  color: #fb7185;
-}
-
-.btn-primary,
-.cta-primary,
-.brand-icon {
-  background: #e11d48;
-  border-color: #e11d48;
+.visual-card h3,
+.item-details h3,
+.step-card h3,
+.floating-card strong,
+.search-input input {
   color: #ffffff;
 }
 
-.btn-primary:hover,
-.cta-primary:hover {
-  background: #be123c;
-  border-color: #be123c;
-}
-
-.btn-secondary,
-.cta-secondary,
-.nav-toggle {
-  background: #221017;
-  border-color: rgba(244, 63, 94, 0.48);
-  color: #fff7f8;
-}
-
-.hero p,
-.hero-description,
-.section-subtitle,
-.hero-trust p,
-.site-footer p {
+.visual-card > p,
+.item-details > p,
+.step-card p,
+.floating-card small,
+.item-footer {
   color: #d6c3c8;
 }
-/* =========================================================
-   SUM+ TRUST BADGE RINGS (WHITE OUTLINE, CRIMSON FILL)
-========================================================= */
 
-.hero-trust-avatars span,
-.hero-trust-badges span,
-.hero-avatars span,
-.trust-avatars span,
-[class*="trust"] [class*="avatar"],
-[class*="trust"] [class*="badge"] {
-  background: #e11d48;
-  color: #ffffff;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px rgba(14, 7, 9, 0.65);
-}
-
-/* Slight horizontal overlap to match the reference stack */
-.hero-trust-avatars > * + *,
-.hero-trust-badges > * + *,
-.hero-avatars > * + *,
-.trust-avatars > * + * {
-  margin-left: -8px;
-}
-/* =========================================================
-   FORCE DARK CRIMSON LANDING THEME (MATCHING 2ND IMAGE)
-========================================================= */
-
-body:has(#home),
-body:has(#home) #root,
-body:has(#home) .app-shell,
-body:has(#home) .landing-page {
-  background:
-    radial-gradient(circle at 50% 18%, rgba(190, 18, 60, 0.24), transparent 55%),
-    #0e0709 !important;
-  color: #fff7f8 !important;
-}
-
-body:has(#home) .site-header,
-body:has(#home) .site-footer,
-body:has(#home) #home,
-body:has(#home) .hero-visual,
-body:has(#home) .feature-card,
-body:has(#home) .step-card,
-body:has(#home) .showcase-card {
-  background-color: #170b0f !important;
-  border-color: rgba(251, 113, 133, 0.24) !important;
-  color: #fff7f8 !important;
-}
-
-body:has(#home) .hero h1 span,
-body:has(#home) #home h1 span,
-body:has(#home) .section-eyebrow,
-body:has(#home) .eyebrow-dot {
-  color: #fb7185 !important;
-}
-
-body:has(#home) .btn-primary,
-body:has(#home) .cta-primary,
-body:has(#home) .brand-icon {
-  background: #e11d48 !important;
-  border-color: #e11d48 !important;
-  color: #ffffff !important;
-}
-
-body:has(#home) .btn-secondary,
-body:has(#home) .cta-secondary,
-body:has(#home) .nav-toggle {
-  background: #211016 !important;
-  border-color: rgba(244, 63, 94, 0.45) !important;
-  color: #fff7f8 !important;
-}
-
-/* White borders on SUM+ trust circles */
-body:has(#home) .hero-trust-avatars > *,
-body:has(#home) .hero-trust-badges > *,
-body:has(#home) .hero-avatars > *,
-body:has(#home) .trust-avatars > *,
-body:has(#home) [class*="trust"] [class*="avatar"],
-body:has(#home) [class*="trust"] [class*="badge"] {
-  background: #e11d48 !important;
-  color: #ffffff !important;
-  border: 2px solid #ffffff !important;
-  box-shadow: 0 0 0 1px #0e0709 !important;
-}
-/* =========================================================
-   SUMAS LANDING PAGE — CLEAN DARK ESPRESSO-CRIMSON RESET
-========================================================= */
-body:has(#home) {
-  background:
-    radial-gradient(ellipse 85% 55% at 55% 26%, rgba(190, 18, 60, 0.28), transparent 62%),
-    #0e0709;
+.footer {
+  background: #170b0f;
+  border-top-color: rgba(251, 113, 133, 0.24);
   color: #fff7f8;
-}
-
-body:has(#home) .site-header,
-body:has(#home) .site-footer,
-body:has(#home) #home,
-body:has(#home) .hero-visual,
-body:has(#home) .feature-card,
-body:has(#home) .step-card,
-body:has(#home) .showcase-card {
-  background-color: #170b0f;
-  border-color: rgba(251, 113, 133, 0.26);
-  color: #fff7f8;
-}
-
-body:has(#home) .hero h1,
-body:has(#home) #home h1 {
-  color: #ffffff;
-}
-
-body:has(#home) .hero h1 span,
-body:has(#home) #home h1 span,
-body:has(#home) .section-eyebrow,
-body:has(#home) .eyebrow-dot {
-  color: #fb7185;
-}
-
-body:has(#home) .btn-primary,
-body:has(#home) .cta-primary,
-body:has(#home) .brand-icon {
-  background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-}
-
-body:has(#home) .btn-secondary,
-body:has(#home) .cta-secondary,
-body:has(#home) .nav-toggle {
-  background: #221017;
-  border-color: rgba(244, 63, 94, 0.48);
-  color: #fff7f8;
-}
-
-/* Crisp white ring around every SUM+ trust circle */
-body:has(#home) .hero-trust span,
-body:has(#home) .hero-trust-avatars > *,
-body:has(#home) .hero-trust-badges > *,
-body:has(#home) .trust-avatars > * {
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px #0e0709;
 }
