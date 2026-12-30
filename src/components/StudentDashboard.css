@@ -1649,3 +1649,52 @@
     animation: none !important;
   }
 }
+
+/* Overview layout spacing fix */
+.student-dashboard .student-section-enter {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.student-dashboard .student-content-card {
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.student-dashboard .student-overview-header,
+.student-dashboard .student-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.student-dashboard .student-quick-actions,
+.student-dashboard .student-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.student-dashboard .student-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.student-dashboard .student-stat-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.student-dashboard .student-empty-state {
+  padding: 28px 20px;
+  text-align: center;
+}
