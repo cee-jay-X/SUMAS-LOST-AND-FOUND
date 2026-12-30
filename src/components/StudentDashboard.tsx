@@ -2946,6 +2946,7 @@ function StudentDashboard({
             <>
               {error && <div className="student-error">{error}</div>}
               {feedback && <div className="student-feedback">{feedback}</div>}
+              <div key={activeSection} className="student-section-enter">
 
               {activeSection === "Overview" && renderOverview()}
               {activeSection === "My Reports" && renderReports()}
@@ -2953,6 +2954,7 @@ function StudentDashboard({
               {activeSection === "Messages" && renderMessages()}
               {activeSection === "Notifications" && renderNotifications()}
               {activeSection === "My Profile" && renderProfile()}
+              </div>
             </>
           )}
 
