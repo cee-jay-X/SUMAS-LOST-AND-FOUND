@@ -69,7 +69,6 @@
   pointer-events: none;
   z-index: 0;
   transform-style: preserve-3d;
-  will-change: transform, opacity;
 }
 
 .student-dashboard::before {
@@ -1392,7 +1391,6 @@
     radial-gradient(ellipse 26% 10% at 45% 42%, rgba(56, 189, 248, 0.14), transparent 72%);
   opacity: 0.42;
   filter: none;
-  will-change: transform, opacity;
   animation: sdGlassSplashOrbit 16s ease-in-out infinite;
 }
 
@@ -1410,7 +1408,6 @@
     radial-gradient(circle 3px at 71% 88%, rgba(147, 197, 253, 0.6), transparent 100%),
     radial-gradient(ellipse 18% 7% at 28% 50%, rgba(96, 165, 250, 0.11), transparent 75%);
   opacity: 0.34;
-  will-change: transform, opacity;
   animation: sdGlassSplashZigzag 12s steps(1, end) infinite, sdGlassSplashDrift 12s ease-in-out infinite;
 }
 
@@ -1517,34 +1514,20 @@
   transform: translateZ(0);
 }
 
-/* Keep all visual features while cutting scroll & input compositor stalls */
-.student-fish-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  contain: strict;
-  transform: translateZ(0);
+/* Smooth scrolling parity with landing page */
+.student-dashboard,
+.student-dashboard * {
+  scroll-behavior: auto;
 }
 
-.student-dashboard input,
-.student-dashboard textarea,
-.student-dashboard select {
-  backdrop-filter: none;
-  backdrop-filter: none;
+.student-dashboard-main,
+.student-content,
+.student-feed,
+.student-messages-list {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
-.student-dashboard .card,
-.student-dashboard .student-card,
-.student-dashboard .item-card,
-.student-dashboard .message-row,
-.student-dashboard .conversation-item {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 140px;
-}
-
-/* Remove compositor-heavy canvas layer to eliminate scroll & input lag */
 .student-fish-canvas {
   display: none !important;
 }
