@@ -393,7 +393,7 @@ export default function ManagementDashboard({
   };
 
   const deleteItem = async (item: ItemRecord) => {
-    if (!canManage) return;
+    if (!isOwner) return;
 
     const confirmed = window.confirm(
       `Permanently delete report "${item.title}"? This cannot be undone.`
@@ -424,6 +424,41 @@ export default function ManagementDashboard({
       setActionLoading(null);
     }
   };
+  const deleteUserAccount = async (profile: ProfileRecord) => {
+    if (!isOwner) return;
+    if (profile.id === user?.id) {
+      setError("You cannot delete your own account here.");
+      return;
+    }
+
+    const label = profile.full_name || profile.email || profile.id;
+    const confirmed = window.confirm(
+      "Permanently delete user account " + label + "? This cannot be undone."
+    );
+    if (!confirmed) return;
+
+    setActionLoading(profile.id);
+    setError("");
+    setNotice("");
+
+    try {
+      const { error: fnError } = await supabase.functions.invoke("delete-user", {
+        body: { userId: profile.id },
+      });
+      if (fnError) throw fnError;
+
+      setProfiles((current) => current.filter((entry) => entry.id !== profile.id));
+      setNotice("User account deleted successfully.");
+    } catch (err) {
+      console.error("User delete error:", err);
+      setError(
+        err instanceof Error ? err.message : "Unable to delete user account."
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const updateItemStatus = async (
     item: ItemRecord,
     newStatus: "approved" | "rejected"
@@ -1242,7 +1277,7 @@ export default function ManagementDashboard({
                             <th>DEPARTMENT</th>
                             <th>ROLE</th>
                             <th>MANAGEMENT</th>
-                          </tr>
+                          <th>ACTIONS</th></tr>
                         </thead>
 
                         <tbody>
@@ -1295,6 +1330,20 @@ export default function ManagementDashboard({
                                       ? "Your account"
                                       : "Owner only"}
                                   </span>
+                                )}
+                              </td>
+                              <td>
+                                {isOwner && profile.id !== user.id ? (
+                                  <button
+                                    type="button"
+                                    className="management-btn management-btn-danger"
+                                    disabled={actionLoading === profile.id}
+                                    onClick={() => void deleteUserAccount(profile)}
+                                  >
+                                    Delete Account
+                                  </button>
+                                ) : (
+                                  <span>&mdash;</span>
                                 )}
                               </td>
                             </tr>

@@ -43,8 +43,8 @@ Deno.serve(async (req) => {
       .single();
 
     const role = (callerProfile?.role ?? "").toLowerCase();
-    if (profileError || !["owner", "admin", "management"].includes(role)) {
-      return new Response(JSON.stringify({ error: "Forbidden: owner/admin access required" }), {
+    if (profileError || role !== "owner") {
+      return new Response(JSON.stringify({ error: "Forbidden: owner access required" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
