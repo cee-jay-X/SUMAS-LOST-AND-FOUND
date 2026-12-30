@@ -1516,3 +1516,30 @@
   contain: strict;
   transform: translateZ(0);
 }
+
+/* Keep all visual features while cutting scroll & input compositor stalls */
+.student-fish-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
+}
+
+.student-dashboard input,
+.student-dashboard textarea,
+.student-dashboard select {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.student-dashboard .card,
+.student-dashboard .student-card,
+.student-dashboard .item-card,
+.student-dashboard .message-row,
+.student-dashboard .conversation-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
+}
