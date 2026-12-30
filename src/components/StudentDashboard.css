@@ -1538,23 +1538,76 @@
   touch-action: manipulation;
 }
 
-/* Color-only mode: all animations, transitions, shadows, blurs, and canvas disabled */
+/* Lightweight, GPU-only transitions & scroll reveal (no blurs, shadows, or canvas) */
 .student-dashboard,
 .student-dashboard *,
 .student-dashboard *::before,
 .student-dashboard *::after {
-  animation: none !important;
-  transition: none !important;
-  transform: none !important;
   box-shadow: none !important;
   text-shadow: none !important;
   filter: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   will-change: auto !important;
-  scroll-behavior: auto !important;
 }
 
 .student-fish-canvas {
   display: none !important;
+}
+
+/* Crisp, fast hover & press transitions */
+.student-dashboard button,
+.student-dashboard a,
+.student-dashboard .student-hub-tab,
+.student-dashboard .student-primary-button,
+.student-dashboard .student-secondary-button,
+.student-dashboard .student-stat-card {
+  transition: transform 140ms ease-out, opacity 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out !important;
+  touch-action: manipulation;
+}
+
+.student-dashboard button:active,
+.student-dashboard .student-hub-tab:active,
+.student-dashboard .student-primary-button:active,
+.student-dashboard .student-secondary-button:active {
+  transform: scale(0.97);
+}
+
+/* Subtle section / tab fade-in */
+@keyframes sd-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.student-dashboard .student-content > *,
+.student-dashboard .student-stat-card {
+  animation: sd-fade-up 240ms ease-out both;
+}
+
+/* Native CSS scroll-driven reveal (zero JS scroll handlers) */
+@supports (animation-timeline: view()) {
+  .student-dashboard .student-record-list > *,
+  .student-dashboard .student-feed > *,
+  .student-dashboard .student-hub-card,
+  .student-dashboard .student-item-card {
+    animation: sd-fade-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 22%;
+  }
+}
+
+/* Respect accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard *,
+  .student-dashboard *::before,
+  .student-dashboard *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
