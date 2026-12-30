@@ -1,7 +1,7 @@
 
       param($m)
       $inside = $m.Groups[1].Value.Trim()
-      "import { $inside, startTransition } from `"react`";"
+      import { useEffect, useMemo, useRef, useState, startTransition } from "react";
     
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
