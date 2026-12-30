@@ -1531,3 +1531,13 @@
 .student-fish-canvas {
   display: none !important;
 }
+
+/* Instant tap & click feedback without removing visual features */
+.student-dashboard button,
+.student-dashboard [role="button"],
+.student-dashboard a,
+.student-dashboard .nav-item,
+.student-dashboard .tab-btn,
+.student-dashboard .card {
+  touch-action: manipulation;
+}
