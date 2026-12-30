@@ -787,7 +787,7 @@ function FriendshipHub({
 
                       <div className="student-community-body">
                         <span className="student-found-category">
-                          {item.report_type.toUpperCase()} Â· {item.category}
+                          {item.report_type.toUpperCase()} · {item.category}
                         </span>
                         <h3>{item.title}</h3>
                         <p>{item.description}</p>
@@ -2100,19 +2100,19 @@ function StudentDashboard({
           className="student-primary-button"
           onClick={() => startTransition(() => setActiveSection("My Reports"))}
         >
-          Report an item <span className="action-arrow">â†’</span>
+          Report an item <span className="action-arrow">&rarr;</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => startTransition(() => setActiveSection("My Claims"))}
         >
-          Browse found items <span className="action-arrow">â†’</span>
+          Browse found items <span className="action-arrow">&rarr;</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => startTransition(() => setActiveSection("Messages"))}
         >
-          Open messages <span className="action-arrow">â†’</span>
+          Open messages <span className="action-arrow">&rarr;</span>
         </button>
       </div>
 
@@ -2162,7 +2162,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} Â· {report.report_type} Â·{" "}
+                    {report.category} · {report.report_type} ·{" "}
                     {formatDate(report.created_at)}
                   </span>
                 </div>
@@ -2208,7 +2208,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} Â· {report.report_type} Â·{" "}
+                    {report.category} · {report.report_type} ·{" "}
                     {formatDate(report.created_at)}
                   </span>
                   {report.location && <small>{report.location}</small>}
@@ -2385,7 +2385,7 @@ function StudentDashboard({
     const getConversationSubtitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-      return `${lostItem?.title || "Lost item"} Â· ${foundItem?.title || "Found item"}`;
+      return `${lostItem?.title || "Lost item"} · ${foundItem?.title || "Found item"}`;
     };
 
     return (
@@ -2831,7 +2831,7 @@ function StudentDashboard({
             aria-label="Close navigation menu"
             onClick={() => setDrawerOpen(false)}
           >
-            Ã—
+            &times;
           </button>
         </div>
 
@@ -2873,7 +2873,7 @@ function StudentDashboard({
               onViewHome();
             }}
           >
-            â† Public homepage
+            ← Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -2915,7 +2915,7 @@ function StudentDashboard({
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              â† Return to Admin
+              ← Return to Admin
             </button>
           </div>
         )}
@@ -2959,7 +2959,7 @@ function StudentDashboard({
           )}
 
           <footer className="student-dashboard-footer">
-            SUMAS Lost &amp; Found Â· Student Portal
+            SUMAS Lost &amp; Found · Student Portal
           </footer>
         </main>
       </div>
