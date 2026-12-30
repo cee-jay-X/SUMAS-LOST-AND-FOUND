@@ -1446,6 +1446,19 @@ export default function ManagementDashboard({
                     </button>
                   </>
                 )}
+
+                {canManage && (
+                  <button
+                    type="button"
+                    className="management-danger-button"
+                    disabled={actionLoading === selectedItem.id}
+                    onClick={() => void deleteItem(selectedItem)}
+                  >
+                    {actionLoading === selectedItem.id
+                      ? "Deleting..."
+                      : "Delete Report"}
+                  </button>
+                )}
             </div>
           </section>
         </div>
