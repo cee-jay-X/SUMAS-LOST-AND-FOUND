@@ -65,6 +65,17 @@ type DatabaseStats = {
   community_members?: number | string | null;
 };
 
+// SIGNUP VERIFICATION URL DETECTION
+const isSignupVerifiedUrl = (): boolean => {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.substring(1));
+  return (
+    searchParams.get("verified") === "signup" ||
+    searchParams.get("type") === "signup" ||
+    hashParams.get("type") === "signup"
+  );
+};
+
 // PASSWORD RECOVERY URL DETECTION
 const isPasswordRecoveryUrl = (): boolean => {
   const searchParams = new URLSearchParams(
@@ -158,6 +169,7 @@ function App() {
   const [passwordRecovery, setPasswordRecovery] = useState(
     () => isPasswordRecoveryUrl()
   );
+  const [signupVerified, setSignupVerified] = useState<boolean>(() => isSignupVerifiedUrl());
 
   // ACCOUNT ROLE
   const [profileRole, setProfileRole] = useState<Role | null>(null);
@@ -247,6 +259,10 @@ function App() {
       }
 
       // USER SIGNED OUT
+      if (isSignupVerifiedUrl()) {
+        setSignupVerified(true);
+      }
+
       if (event === "SIGNED_OUT") {
         setPasswordRecovery(false);
         setAuthOpen(false);
@@ -647,6 +663,37 @@ function App() {
     );
   }
 
+  if (signupVerified && !passwordRecovery) {
+    return (
+      <main className="password-update-page">
+        <section className="password-update-card">
+          <div className="password-update-logo">S</div>
+          <span className="password-update-eyebrow">SUMAS CAMPUS COMMUNITY</span>
+          <h1>You have registered.</h1>
+          <p className="password-update-description">
+            Your email address is verified and your SUMAS Lost &amp; Found account is ready.
+          </p>
+          <button
+            className="password-update-submit"
+            type="button"
+            onClick={() => {
+              const cleanUrl = new URL(window.location.href);
+              cleanUrl.searchParams.delete("verified");
+              cleanUrl.searchParams.delete("type");
+              cleanUrl.hash = "";
+              window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+              setSignupVerified(false);
+              setCurrentPage("home");
+              setAuthMode("login");
+              setAuthOpen(true);
+            }}
+          >
+            Continue to Sign In
+          </button>
+        </section>
+      </main>
+    );
+  }
   // ACCOUNT ROLE VERIFICATION SCREEN
   if (user && currentPage === "dashboard") {
     if (roleLoading) {

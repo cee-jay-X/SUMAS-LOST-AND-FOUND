@@ -71,7 +71,7 @@ function AuthModal({ onClose, initialMode }: AuthModalProps) {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/`,
+            emailRedirectTo: `${window.location.origin}/?verified=signup`,
             data: {
               full_name: fullName.trim(),
               matric_number: normalizedMatric,
