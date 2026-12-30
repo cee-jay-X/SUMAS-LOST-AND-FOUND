@@ -81,7 +81,7 @@
       transparent 2px 36px
     );
   filter: none;
-  animation: sdWaveDrift 18s ease-in-out infinite alternate;
+  animation: none;
 }
 
 .student-dashboard::after {
@@ -96,7 +96,7 @@
   mix-blend-mode: screen;
   opacity: 0.52;
   filter: none;
-  animation: sdDropPulse 14s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation: none;
 }
 
 .student-sidebar-backdrop {
@@ -146,7 +146,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 8px 22px rgba(34, 211, 238, 0.25);
+  box-shadow: none;
 }
 
 .student-brand strong {
@@ -206,7 +206,7 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  transition: none;
 }
 
 .student-nav-item:hover {
@@ -418,7 +418,7 @@
   height: 9px;
   border-radius: 999px;
   background: #22d3ee;
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+  box-shadow: none;
   flex-shrink: 0;
 }
 
@@ -502,7 +502,7 @@
   border: 1px solid var(--sd-border);
   border-radius: var(--sd-radius);
   padding: 20px;
-  box-shadow: var(--sd-shadow);
+  box-shadow: none;
   backdrop-filter: none;
   backdrop-filter: none;
   display: flex;
@@ -540,7 +540,7 @@
   border: 1px solid var(--sd-border);
   border-radius: var(--sd-radius);
   padding: 22px;
-  box-shadow: var(--sd-shadow);
+  box-shadow: none;
   backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -594,19 +594,19 @@
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: none;
 }
 
 .student-primary-button {
   background: var(--sd-grad-cta);
   border-color: rgba(255, 255, 255, 0.18);
   color: #ffffff;
-  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.34);
+  box-shadow: none;
 }
 
 .student-primary-button:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 14px 30px rgba(34, 211, 238, 0.3);
+  box-shadow: none;
 }
 
 .student-secondary-button {
@@ -646,7 +646,7 @@
   border: 1px solid var(--sd-border);
   border-radius: var(--sd-radius);
   padding: 22px;
-  box-shadow: var(--sd-shadow);
+  box-shadow: none;
   backdrop-filter: none;
   display: flex;
   flex-direction: column;
@@ -712,7 +712,7 @@
 .student-hub-search:focus {
   outline: none;
   border-color: var(--sd-accent-cyan);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
+  box-shadow: none;
 }
 
 .student-record-list {
@@ -1096,7 +1096,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: var(--sd-shadow);
+  box-shadow: none;
 }
 
 .student-close-conversation {
@@ -1180,7 +1180,7 @@
     left: 0;
     bottom: 0;
     transform: translateX(-100%);
-    transition: transform 0.22s ease;
+    transition: none;
     z-index: 50;
   }
 
@@ -1271,7 +1271,7 @@
   background-size: 200% 200%;
   opacity: 0.72;
   filter: none;
-  animation: sdLiquidFlow 9s linear infinite !important;
+  animation: none;
 }
 
 /* Layer 2: Moving water-drop ripple rings (3D tilted plane) */
@@ -1299,7 +1299,7 @@
   mix-blend-mode: screen;
   opacity: 0.55;
   filter: none;
-  animation: sdRippleWave 11s ease-in-out infinite alternate !important;
+  animation: none;
 }
 
 .student-main,
@@ -1324,9 +1324,7 @@
 .student-form {
   background: rgba(6, 14, 32, 0.68);
   border-color: rgba(56, 189, 248, 0.22);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+  box-shadow: none;
 }
 
 .student-preview-banner {
@@ -1391,7 +1389,7 @@
     radial-gradient(ellipse 26% 10% at 45% 42%, rgba(56, 189, 248, 0.14), transparent 72%);
   opacity: 0.42;
   filter: none;
-  animation: sdGlassSplashOrbit 16s ease-in-out infinite;
+  animation: none;
 }
 
 /* Layer 2: Random micro-droplet zigzags & specular glass flashes */
@@ -1408,7 +1406,7 @@
     radial-gradient(circle 3px at 71% 88%, rgba(147, 197, 253, 0.6), transparent 100%),
     radial-gradient(ellipse 18% 7% at 28% 50%, rgba(96, 165, 250, 0.11), transparent 75%);
   opacity: 0.34;
-  animation: sdGlassSplashZigzag 12s steps(1, end) infinite, sdGlassSplashDrift 12s ease-in-out infinite;
+  animation: none;
 }
 
 .student-main,
@@ -1433,9 +1431,7 @@
 .student-form {
   background: rgba(6, 14, 32, 0.68);
   border-color: rgba(56, 189, 248, 0.22);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+  box-shadow: none;
 }
 
 .student-preview-banner {
@@ -1485,7 +1481,7 @@
 @media (prefers-reduced-motion: reduce) {
   .student-dashboard::before,
   .student-dashboard::after {
-    animation: none !important;
+    animation: none;
   }
 }
 
@@ -1540,4 +1536,25 @@
 .student-dashboard .tab-btn,
 .student-dashboard .card {
   touch-action: manipulation;
+}
+
+/* Color-only mode: all animations, transitions, shadows, blurs, and canvas disabled */
+.student-dashboard,
+.student-dashboard *,
+.student-dashboard *::before,
+.student-dashboard *::after {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+  scroll-behavior: auto !important;
+}
+
+.student-fish-canvas {
+  display: none !important;
 }
