@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+
+      param($m)
+      $inside = $m.Groups[1].Value.Trim()
+      "import { $inside, startTransition } from `"react`";"
+    
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
@@ -741,7 +745,7 @@ function FriendshipHub({
               type="button"
               key={value}
               className={`student-hub-tab ${tab === value ? "active" : ""}`}
-              onClick={() => setTab(value)}
+              onClick={() => startTransition(() => setTab(value))}
             >
               {value}
               {value === "Requests" && incomingRequests.length > 0 && (
@@ -2096,19 +2100,19 @@ function StudentDashboard({
       <div className="student-quick-actions">
         <button
           className="student-primary-button"
-          onClick={() => setActiveSection("My Reports")}
+          onClick={() => startTransition(() => setActiveSection("My Reports"))}
         >
           Report an item <span className="action-arrow">→</span>
         </button>
         <button
           className="student-secondary-button"
-          onClick={() => setActiveSection("My Claims")}
+          onClick={() => startTransition(() => setActiveSection("My Claims"))}
         >
           Browse found items <span className="action-arrow">→</span>
         </button>
         <button
           className="student-secondary-button"
-          onClick={() => setActiveSection("Messages")}
+          onClick={() => startTransition(() => setActiveSection("Messages"))}
         >
           Open messages <span className="action-arrow">→</span>
         </button>
@@ -2141,7 +2145,7 @@ function StudentDashboard({
           </div>
           <button
             className="student-text-button"
-            onClick={() => setActiveSection("My Reports")}
+            onClick={() => startTransition(() => setActiveSection("My Reports"))}
           >
             View all
           </button>
