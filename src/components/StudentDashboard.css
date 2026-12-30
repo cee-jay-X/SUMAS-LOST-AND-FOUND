@@ -1510,3 +1510,9 @@
     opacity: 0.45;
   }
 }
+
+/* Scroll performance guard: isolate fixed fish canvas */
+.student-fish-canvas {
+  contain: strict;
+  transform: translateZ(0);
+}
