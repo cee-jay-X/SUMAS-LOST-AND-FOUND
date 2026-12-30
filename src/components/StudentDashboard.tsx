@@ -1304,7 +1304,7 @@ function StudentDashboard({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    const startLoop = () => {
+    const startLoop = () => { return;
       if (running || document.hidden) return;
       running = true;
       rafId = window.requestAnimationFrame(tick);
@@ -2806,7 +2806,7 @@ function StudentDashboard({
 
   return (
     <div className={`student-dashboard ${drawerOpen ? "drawer-open" : ""}`}>
-      <canvas ref={fishCanvasRef} className="student-fish-canvas" aria-hidden="true" />
+      
       <div
         className="student-sidebar-backdrop"
         onClick={() => setDrawerOpen(false)}
