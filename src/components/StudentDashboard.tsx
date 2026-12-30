@@ -787,7 +787,7 @@ function FriendshipHub({
 
                       <div className="student-community-body">
                         <span className="student-found-category">
-                          {item.report_type.toUpperCase()} · {item.category}
+                          {item.report_type.toUpperCase()} Â· {item.category}
                         </span>
                         <h3>{item.title}</h3>
                         <p>{item.description}</p>
@@ -1680,7 +1680,7 @@ function StudentDashboard({
           location: reportLocation.trim(),
           incident_date: incidentDate || null,
           image_url: imageUrl,
-          status: "pending_review",
+          status: "approved",
         })
         .select(
           "id, title, category, report_type, status, created_at, location"
@@ -2100,19 +2100,19 @@ function StudentDashboard({
           className="student-primary-button"
           onClick={() => startTransition(() => setActiveSection("My Reports"))}
         >
-          Report an item <span className="action-arrow">→</span>
+          Report an item <span className="action-arrow">â†’</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => startTransition(() => setActiveSection("My Claims"))}
         >
-          Browse found items <span className="action-arrow">→</span>
+          Browse found items <span className="action-arrow">â†’</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => startTransition(() => setActiveSection("Messages"))}
         >
-          Open messages <span className="action-arrow">→</span>
+          Open messages <span className="action-arrow">â†’</span>
         </button>
       </div>
 
@@ -2162,7 +2162,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} · {report.report_type} ·{" "}
+                    {report.category} Â· {report.report_type} Â·{" "}
                     {formatDate(report.created_at)}
                   </span>
                 </div>
@@ -2208,7 +2208,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} · {report.report_type} ·{" "}
+                    {report.category} Â· {report.report_type} Â·{" "}
                     {formatDate(report.created_at)}
                   </span>
                   {report.location && <small>{report.location}</small>}
@@ -2385,7 +2385,7 @@ function StudentDashboard({
     const getConversationSubtitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-      return `${lostItem?.title || "Lost item"} · ${foundItem?.title || "Found item"}`;
+      return `${lostItem?.title || "Lost item"} Â· ${foundItem?.title || "Found item"}`;
     };
 
     return (
@@ -2831,7 +2831,7 @@ function StudentDashboard({
             aria-label="Close navigation menu"
             onClick={() => setDrawerOpen(false)}
           >
-            ×
+            Ã—
           </button>
         </div>
 
@@ -2873,7 +2873,7 @@ function StudentDashboard({
               onViewHome();
             }}
           >
-            ← Public homepage
+            â† Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -2915,7 +2915,7 @@ function StudentDashboard({
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              ← Return to Admin
+              â† Return to Admin
             </button>
           </div>
         )}
@@ -2959,7 +2959,7 @@ function StudentDashboard({
           )}
 
           <footer className="student-dashboard-footer">
-            SUMAS Lost &amp; Found · Student Portal
+            SUMAS Lost &amp; Found Â· Student Portal
           </footer>
         </main>
       </div>
