@@ -1611,3 +1611,25 @@
     transition: none !important;
   }
 }
+
+/* Crisp entrance transition whenever a STUDENT MENU section opens */
+@keyframes sd-section-in {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.student-dashboard .student-section-enter {
+  animation: sd-section-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard .student-section-enter {
+    animation: none !important;
+  }
+}
