@@ -459,55 +459,6 @@ export default function ManagementDashboard({
     }
   };
 
-  const updateItemStatus = async (
-    item: ItemRecord,
-    newStatus: "approved" | "rejected"
-  ) => {
-    if (!canManage) return;
-
-    const action = newStatus === "approved" ? "approve" : "reject";
-
-    const confirmed = window.confirm(
-      `Are you sure you want to ${action} "${item.title}"?`
-    );
-
-    if (!confirmed) return;
-
-    setActionLoading(item.id);
-    setError("");
-    setNotice("");
-
-    try {
-      const { error: updateError } = await supabase
-        .from("items")
-        .update({ status: newStatus })
-        .eq("id", item.id);
-
-      if (updateError) throw updateError;
-
-      setItems((current) =>
-        current.map((entry) =>
-          entry.id === item.id
-            ? { ...entry, status: newStatus }
-            : entry
-        )
-      );
-
-      setSelectedItem(null);
-      setNotice(`Item successfully ${action}d.`);
-    } catch (err) {
-      console.error("Item status update error:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update item status."
-      );
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
   const updateClaimStatus = async (
     claim: ClaimRecord,
     newStatus: "approved" | "rejected"
@@ -1113,7 +1064,7 @@ export default function ManagementDashboard({
                                   className="management-table-action"
                                   onClick={() => setSelectedItem(item)}
                                 >
-                                  Review
+                                  View
                                 </button>
                               </td>
                             </tr>
@@ -1217,7 +1168,7 @@ export default function ManagementDashboard({
                                       setSelectedClaim(claim)
                                     }
                                   >
-                                    Review
+                                    View
                                   </button>
                                 </td>
                               </tr>
@@ -1385,7 +1336,7 @@ export default function ManagementDashboard({
             <div className="management-modal-header">
               <div>
                 <span className="management-eyebrow">
-                  ITEM REVIEW
+                  REPORT DETAILS
                 </span>
                 <h2 id="item-modal-title">Report Details</h2>
               </div>
@@ -1467,34 +1418,7 @@ export default function ManagementDashboard({
                 Close
               </button>
 
-              {canManage &&
-                ["pending", "pending_review"].includes(
-                  normalise(selectedItem.status)
-                ) && (
-                  <>
-                    <button
-                      className="management-danger-button"
-                      disabled={actionLoading === selectedItem.id}
-                      onClick={() =>
-                        void updateItemStatus(selectedItem, "rejected")
-                      }
-                    >
-                      Reject
-                    </button>
-
-                    <button
-                      className="management-primary-button"
-                      disabled={actionLoading === selectedItem.id}
-                      onClick={() =>
-                        void updateItemStatus(selectedItem, "approved")
-                      }
-                    >
-                      {actionLoading === selectedItem.id
-                        ? "Processing..."
-                        : "Approve"}
-                    </button>
-                  </>
-                )}
+              
 
                 {canManage && (
                   <button
