@@ -105,7 +105,7 @@ function EmptyState({
 }) {
   return (
     <div className="management-empty">
-      <div className="management-empty-icon">ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢</div>
+      <div className="management-empty-icon">⌕</div>
       <h3>{title}</h3>
       <p>{description}</p>
     </div>
@@ -392,6 +392,38 @@ export default function ManagementDashboard({
     window.setTimeout(() => setNotice(""), 3000);
   };
 
+  const deleteItem = async (item: ItemRecord) => {
+    if (!canManage) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete report "${item.title}"? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setActionLoading(item.id);
+    setError("");
+    setNotice("");
+
+    try {
+      const { error: deleteError } = await supabase
+        .from("items")
+        .delete()
+        .eq("id", item.id);
+
+      if (deleteError) throw deleteError;
+
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      setSelectedItem((current) => (current?.id === item.id ? null : current));
+      setNotice("Report deleted successfully.");
+    } catch (err) {
+      console.error("Item delete error:", err);
+      setError(
+        err instanceof Error ? err.message : "Unable to delete report."
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
   const updateItemStatus = async (
     item: ItemRecord,
     newStatus: "approved" | "rejected"
@@ -552,77 +584,6 @@ export default function ManagementDashboard({
     }
   };
 
-  const deleteItem = async (item: ItemRecord) => {
-    if (!canManage) return;
-
-    const confirmed = window.confirm(
-      `Permanently delete report "${item.title}"? This cannot be undone.`
-    );
-    if (!confirmed) return;
-
-    setActionLoading(item.id);
-    setError("");
-    setNotice("");
-
-    try {
-      const { error: deleteError } = await supabase
-        .from("items")
-        .delete()
-        .eq("id", item.id);
-
-      if (deleteError) throw deleteError;
-
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
-      setSelectedItem((current) => (current?.id === item.id ? null : current));
-      setNotice("Report deleted successfully.");
-    } catch (err) {
-      console.error("Item delete error:", err);
-      setError(
-        err instanceof Error ? err.message : "Unable to delete report."
-      );
-    } finally {
-      setActionLoading(null);
-    }
-  };
-  const deleteUser = async (profile: ProfileRecord) => {
-    if (!isOwner) return;
-
-    if (profile.id === user.id) {
-      setError("You cannot delete your own account.");
-      return;
-    }
-
-    const label = profile.full_name || profile.email || "this user";
-    const confirmed = window.confirm(
-      `Permanently delete "${label}"? This removes their account and cannot be undone.`
-    );
-    if (!confirmed) return;
-
-    setActionLoading(profile.id);
-    setError("");
-    setNotice("");
-
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke("delete-user", {
-        body: { userId: profile.id },
-      });
-
-      if (invokeError) throw invokeError;
-      if (data && typeof data === "object" && "error" in data && data.error) {
-        throw new Error(String(data.error));
-      }
-
-      setProfiles((current) => current.filter((entry) => entry.id !== profile.id));
-      setNotice("User account deleted successfully.");
-    } catch (err) {
-      console.error("User delete error:", err);
-      setError(
-        err instanceof Error ? err.message : "Unable to delete user account."
-      );
-    } finally {
-      setActionLoading(null);
-    }
-  };
   const changeTab = (tab: Tab) => {
     setActiveTab(tab);
     setSearchTerm("");
@@ -639,7 +600,7 @@ export default function ManagementDashboard({
         }`}
         onClick={() => changeTab("overview")}
       >
-        <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Â¹ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â </span>
+        <span>◈</span>
         Overview
       </button>
 
@@ -649,7 +610,7 @@ export default function ManagementDashboard({
         }`}
         onClick={() => changeTab("items")}
       >
-        <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£</span>
+        <span>▣</span>
         Item Reports
         {pendingItems.length > 0 && (
           <span className="management-nav-count">
@@ -664,7 +625,7 @@ export default function ManagementDashboard({
         }`}
         onClick={() => changeTab("claims")}
       >
-        <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¡</span>
+        <span>◇</span>
         Claims
         {pendingClaims.length > 0 && (
           <span className="management-nav-count">
@@ -680,7 +641,7 @@ export default function ManagementDashboard({
           }`}
           onClick={() => changeTab("users")}
         >
-          <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â½</span>
+          <span>◎</span>
           Users
         </button>
       )}
@@ -734,7 +695,7 @@ export default function ManagementDashboard({
             className="management-sidebar-action"
             onClick={onViewHome}
           >
-            <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡</span>
+            <span>⌂</span>
             Student Homepage
           </button>
 
@@ -742,7 +703,7 @@ export default function ManagementDashboard({
             className="management-sidebar-action management-signout"
             onClick={onSignOut}
           >
-            <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âª</span>
+            <span>↪</span>
             Sign Out
           </button>
         </div>
@@ -756,7 +717,7 @@ export default function ManagementDashboard({
               onClick={() => setMobileMenuOpen((value) => !value)}
               aria-label="Toggle navigation"
             >
-              ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¹Ãƒâ€¦Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°
+              ☰
             </button>
 
             <div>
@@ -786,7 +747,7 @@ export default function ManagementDashboard({
               onClick={handleRefresh}
               disabled={refreshing}
             >
-              <span>{refreshing ? "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢" : "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»"}</span>
+              <span>{refreshing ? "◌" : "↻"}</span>
               {refreshing ? "Refreshing..." : "Refresh"}
             </button>
           </div>
@@ -797,15 +758,15 @@ export default function ManagementDashboard({
             <div className="management-alert management-alert-error">
               <span>!</span>
               <p>{error}</p>
-              <button onClick={() => setError("")}>ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â</button>
+              <button onClick={() => setError("")}>×</button>
             </div>
           )}
 
           {notice && (
             <div className="management-alert management-alert-success">
-              <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“</span>
+              <span>✓</span>
               <p>{notice}</p>
-              <button onClick={() => setNotice("")}>ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â</button>
+              <button onClick={() => setNotice("")}>×</button>
             </div>
           )}
 
@@ -834,7 +795,7 @@ export default function ManagementDashboard({
                   {isOwner && onViewAsStudent && (
                     <section className="management-preview-card">
                       <div className="management-preview-icon">
-                        ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â°
+                        ◉
                       </div>
 
                       <div className="management-preview-text">
@@ -849,7 +810,7 @@ export default function ManagementDashboard({
                         onClick={onViewAsStudent}
                         className="management-primary-button"
                       >
-                        View as Student <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢</span>
+                        View as Student <span>→</span>
                       </button>
                     </section>
                   )}
@@ -858,7 +819,7 @@ export default function ManagementDashboard({
                     <div className="management-stat-card">
                       <div className="management-stat-top">
                         <span>Total Reports</span>
-                        <span className="management-stat-icon blue">ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£</span>
+                        <span className="management-stat-icon blue">▣</span>
                       </div>
                       <strong>{items.length}</strong>
                       <small>All submitted item reports</small>
@@ -867,7 +828,7 @@ export default function ManagementDashboard({
                     <div className="management-stat-card">
                       <div className="management-stat-top">
                         <span>Pending Reports</span>
-                        <span className="management-stat-icon orange">ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·</span>
+                        <span className="management-stat-icon orange">◷</span>
                       </div>
                       <strong>{pendingItems.length}</strong>
                       <small>Awaiting management review</small>
@@ -876,7 +837,7 @@ export default function ManagementDashboard({
                     <div className="management-stat-card">
                       <div className="management-stat-top">
                         <span>Pending Claims</span>
-                        <span className="management-stat-icon purple">ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¡</span>
+                        <span className="management-stat-icon purple">◇</span>
                       </div>
                       <strong>{pendingClaims.length}</strong>
                       <small>Awaiting claim verification</small>
@@ -885,7 +846,7 @@ export default function ManagementDashboard({
                     <div className="management-stat-card">
                       <div className="management-stat-top">
                         <span>Approved Reports</span>
-                        <span className="management-stat-icon green">ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“</span>
+                        <span className="management-stat-icon green">✓</span>
                       </div>
                       <strong>{approvedItems.length}</strong>
                       <small>Approved item reports</small>
@@ -923,7 +884,7 @@ export default function ManagementDashboard({
                           className="management-text-button"
                           onClick={() => changeTab("items")}
                         >
-                          View all ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢
+                          View all →
                         </button>
                       </div>
 
@@ -941,14 +902,14 @@ export default function ManagementDashboard({
                             >
                               <div className="management-recent-icon">
                                 {normalise(item.report_type) === "lost"
-                                  ? "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢"
-                                  : "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“"}
+                                  ? "⌕"
+                                  : "✓"}
                               </div>
 
                               <div className="management-recent-details">
                                 <strong>{item.title}</strong>
                                 <span>
-                                  {item.category || "Uncategorised"} ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â·{" "}
+                                  {item.category || "Uncategorised"} ·{" "}
                                   {item.location || "Location unavailable"}
                                 </span>
                                 <small>{formatDate(item.created_at)}</small>
@@ -972,7 +933,7 @@ export default function ManagementDashboard({
                           className="management-text-button"
                           onClick={() => changeTab("claims")}
                         >
-                          View all ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢
+                          View all →
                         </button>
                       </div>
 
@@ -995,7 +956,7 @@ export default function ManagementDashboard({
                                 key={claim.id}
                               >
                                 <div className="management-recent-icon purple">
-                                  ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¡
+                                  ◇
                                 </div>
 
                                 <div className="management-recent-details">
@@ -1038,7 +999,7 @@ export default function ManagementDashboard({
 
                   <div className="management-table-toolbar">
                     <div className="management-search">
-                      <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢</span>
+                      <span>⌕</span>
                       <input
                         type="search"
                         placeholder="Search title, category, location or status..."
@@ -1085,7 +1046,7 @@ export default function ManagementDashboard({
                                     />
                                   ) : (
                                     <div className="management-item-placeholder">
-                                      ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£
+                                      ▣
                                     </div>
                                   )}
 
@@ -1145,7 +1106,7 @@ export default function ManagementDashboard({
 
                   <div className="management-table-toolbar">
                     <div className="management-search">
-                      <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢</span>
+                      <span>⌕</span>
                       <input
                         type="search"
                         placeholder="Search claimant, item or claim details..."
@@ -1250,7 +1211,7 @@ export default function ManagementDashboard({
 
                   <div className="management-table-toolbar">
                     <div className="management-search">
-                      <span>ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢</span>
+                      <span>⌕</span>
                       <input
                         type="search"
                         placeholder="Search name, email, matric number or role..."
@@ -1312,32 +1273,23 @@ export default function ManagementDashboard({
 
                               <td>
                                 {isOwner && profile.id !== user.id ? (
-                                  <div className="management-user-actions">
-                                    <select
-                                      className="management-role-select"
-                                      value={profile.role}
-                                      disabled={actionLoading === profile.id}
-                                      onChange={(event) =>
-                                        void changeUserRole(
-                                          profile,
-                                          event.target.value as Role
-                                        )
-                                      }
-                                    >
-                                      <option value="student">Student</option>
-                                      <option value="staff">Staff</option>
-                                      <option value="admin">Admin</option>
-                                      <option value="owner">Owner</option>
-                                    </select>
-                                    <button
-                                      type="button"
-                                      className="management-delete-btn"
-                                      disabled={actionLoading === profile.id}
-                                      onClick={() => void deleteUser(profile)}
-                                    >
-                                      {actionLoading === profile.id ? "Deleting..." : "Delete"}
-                                    </button>
-                                  </div>) : (
+                                  <select
+                                    className="management-role-select"
+                                    value={profile.role}
+                                    disabled={actionLoading === profile.id}
+                                    onChange={(event) =>
+                                      void changeUserRole(
+                                        profile,
+                                        event.target.value as Role
+                                      )
+                                    }
+                                  >
+                                    <option value="student">Student</option>
+                                    <option value="staff">Staff</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="owner">Owner</option>
+                                  </select>
+                                ) : (
                                   <span className="management-role-locked">
                                     {profile.id === user.id
                                       ? "Your account"
@@ -1394,7 +1346,7 @@ export default function ManagementDashboard({
                 onClick={() => setSelectedItem(null)}
                 aria-label="Close item details"
               >
-                ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â
+                ×
               </button>
             </div>
 
@@ -1494,19 +1446,6 @@ export default function ManagementDashboard({
                     </button>
                   </>
                 )}
-
-                {canManage && (
-                  <button
-                    type="button"
-                    className="management-danger-button"
-                    disabled={actionLoading === selectedItem.id}
-                    onClick={() => void deleteItem(selectedItem)}
-                  >
-                    {actionLoading === selectedItem.id
-                      ? "Deleting..."
-                      : "Delete Report"}
-                  </button>
-                )}
             </div>
           </section>
         </div>
@@ -1537,7 +1476,7 @@ export default function ManagementDashboard({
                 onClick={() => setSelectedClaim(null)}
                 aria-label="Close claim details"
               >
-                ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â
+                ×
               </button>
             </div>
 
