@@ -1826,3 +1826,35 @@
 .student-dashboard .student-member-name {
   display: none;
 }
+/* === EXACT COMMUNITY & CLAIM CARD FIX === */
+.student-dashboard .student-community-owner {
+  display: none;
+}
+
+.student-dashboard .student-community-grid {
+  display: grid;
+  gap: 24px;
+  margin-top: 22px;
+}
+
+.student-dashboard .student-community-card {
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.student-dashboard .student-community-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 20px;
+}
+
+.student-dashboard .student-community-body .student-primary-button,
+.student-dashboard .student-found-content .student-primary-button {
+  align-self: flex-end;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
