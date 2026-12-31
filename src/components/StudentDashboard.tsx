@@ -10,6 +10,7 @@ import { uploadVoiceNote } from "../lib/voiceNotes";
 
 type Section =
   | "Overview"
+  | "Browse"
   | "My Reports"
   | "My Claims"
   | "Messages"
@@ -141,6 +142,7 @@ type Props = {
 
 const sections: Section[] = [
   "Overview",
+  "Browse",
   "My Reports",
   "My Claims",
   "Messages",
@@ -221,9 +223,15 @@ const getMatchScore = (first: MatchItem, second: MatchItem) => {
 function FriendshipHub({
   user,
   isPreviewMode,
+  targetUserId,
+  targetTopic: _targetTopic,
+  onConsumeTargetUser,
 }: {
   user: User;
   isPreviewMode: boolean;
+  targetUserId?: string | null;
+  targetTopic?: string | null;
+  onConsumeTargetUser?: () => void;
 }) {
   const [tab, setTab] = useState<"Discover" | "Requests" | "Friends" | "Chats">(
     "Discover"
@@ -240,6 +248,7 @@ function FriendshipHub({
   const [search, setSearch] = useState("");
   const [chatText, setChatText] = useState("");
   const [loading, setLoading] = useState(true);
+  const hubLoading = loading;
   const [chatLoading, setChatLoading] = useState(false);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [hubError, setHubError] = useState("");
@@ -411,6 +420,39 @@ function FriendshipHub({
       void supabase.removeChannel(channel);
     };
   }, [selectedFriendshipId]);
+
+  useEffect(() => {
+    if (!targetUserId || hubLoading || isPreviewMode || targetUserId === user.id) return;
+
+    const low = user.id < targetUserId ? user.id : targetUserId;
+    const high = user.id < targetUserId ? targetUserId : user.id;
+    const existing = friendships.find(
+      (f) => f.user_low_id === low && f.user_high_id === high
+    );
+
+    if (existing) {
+      if (existing.status === "accepted") {
+        openChat(existing.id);
+        setHubFeedback("Opened chat with the student who posted this report.");
+      } else if (existing.status === "pending") {
+        setTab("Requests");
+        setHubFeedback(
+          existing.requested_by === user.id
+            ? "Friend request already pending with this student."
+            : "This student already sent you a request - accept it to chat."
+        );
+      } else if (existing.status === "blocked") {
+        setHubError("Cannot message this student while a block is active.");
+      }
+      onConsumeTargetUser?.();
+      return;
+    }
+
+    void (async () => {
+      await sendFriendRequest(targetUserId);
+      onConsumeTargetUser?.();
+    })();
+  }, [targetUserId, hubLoading, isPreviewMode, user.id, friendships, onConsumeTargetUser]);
 
   const sendFriendRequest = async (otherUserId: string) => {
     if (isPreviewMode || otherUserId === user.id) return;
@@ -787,7 +829,7 @@ function FriendshipHub({
 
                       <div className="student-community-body">
                         <span className="student-found-category">
-                          {item.report_type.toUpperCase()} · {item.category}
+                          {item.report_type.toUpperCase()} Â· {item.category}
                         </span>
                         <h3>{item.title}</h3>
                         <p>{item.description}</p>
@@ -1146,10 +1188,17 @@ function StudentDashboard({
 }: Props) {
   const [activeSection, setActiveSection] = useState<Section>("Overview");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingMessageUserId, setPendingMessageUserId] = useState<string | null>(null);
+  const [pendingMessageTopic, setPendingMessageTopic] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
+  const [claimStatusFilter, setClaimStatusFilter] = useState<"all" | "pending" | "accepted" | "rejected">("all");
+  const [browseCategory, setBrowseCategory] = useState<string>("All");
+  void claimStatusFilter;
+  const claimedItemIds = useMemo(() => new Set(claims.map((c) => c.item_id)), [claims]);
+  void claimedItemIds;
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [foundItems, setFoundItems] = useState<FoundItem[]>([]);
 
@@ -1680,7 +1729,7 @@ function StudentDashboard({
           location: reportLocation.trim(),
           incident_date: incidentDate || null,
           image_url: imageUrl,
-          status: "approved",
+          status: "published",
         })
         .select(
           "id, title, category, report_type, status, created_at, location"
@@ -2090,7 +2139,7 @@ function StudentDashboard({
         <div>
           <span className="student-eyebrow">STUDENT PORTAL</span>
           <h1>Welcome, {profile?.full_name?.split(" ")[0] || "Student"}</h1>
-          <p>Manage your lost and found reports from one place.</p>
+          <p>Browse the campus feed, track reports, and manage claims.</p>
         </div>
         <div className="student-date">{formatDate(new Date().toISOString())}</div>
       </div>
@@ -2098,76 +2147,66 @@ function StudentDashboard({
       <div className="student-quick-actions">
         <button
           className="student-primary-button"
-          onClick={() => startTransition(() => setActiveSection("My Reports"))}
+          onClick={() => startTransition(() => setActiveSection("Browse"))}
         >
-          Report an item <span className="action-arrow">&rarr;</span>
+          Browse feed <span className="action-arrow">&rarr;</span>
         </button>
         <button
           className="student-secondary-button"
-          onClick={() => startTransition(() => setActiveSection("My Claims"))}
+          onClick={() => startTransition(() => setActiveSection("My Reports"))}
         >
-          Browse found items <span className="action-arrow">&rarr;</span>
+          My reports ({reports.length}) <span className="action-arrow">&rarr;</span>
+        </button>
+        <button
+          className="student-secondary-button"
+          onClick={() => startTransition(() => { setClaimStatusFilter("all"); setActiveSection("My Claims"); })}
+        >
+          My claims ({claims.length}) <span className="action-arrow">&rarr;</span>
         </button>
         <button
           className="student-secondary-button"
           onClick={() => startTransition(() => setActiveSection("Messages"))}
         >
-          Open messages <span className="action-arrow">&rarr;</span>
+          Messages <span className="action-arrow">&rarr;</span>
         </button>
       </div>
 
       <div className="student-stats-grid">
-        <div className="student-stat-card">
-          <strong>{reports.length}</strong>
-          <span>Total reports</span>
-        </div>
-        <div className="student-stat-card">
-          <strong>{claims.length}</strong>
-          <span>Claims submitted</span>
-        </div>
-        <div className="student-stat-card">
-          <strong>{recoveredCount}</strong>
-          <span>Resolved reports</span>
-        </div>
-        <div className="student-stat-card">
-          <strong>{unreadCount}</strong>
-          <span>Unread notifications</span>
-        </div>
+        <div className="student-stat-card"><strong>{reports.length}</strong><span>Reports</span></div>
+        <div className="student-stat-card"><strong>{claims.length}</strong><span>Claims</span></div>
+        <div className="student-stat-card"><strong>{recoveredCount}</strong><span>Resolved</span></div>
+        <div className="student-stat-card"><strong>{unreadCount}</strong><span>Unread</span></div>
       </div>
 
       <section className="student-content-card">
         <div className="student-card-heading">
           <div>
-            <h2>Recent reports</h2>
-            <p>Your latest lost and found submissions.</p>
+            <h2>Recent found items</h2>
+            <p>Latest published items across campus.</p>
           </div>
           <button
             className="student-text-button"
-            onClick={() => startTransition(() => setActiveSection("My Reports"))}
+            onClick={() => startTransition(() => setActiveSection("Browse"))}
           >
-            View all
+            Open feed
           </button>
         </div>
-
-        {reports.length === 0 ? (
+        {foundItems.length === 0 ? (
           <div className="student-empty">
             <h3>No reports yet</h3>
-            <p>Your submitted reports will appear here.</p>
+            <p>Published reports appear here.</p>
           </div>
         ) : (
           <div className="student-record-list">
-            {reports.slice(0, 5).map((report) => (
-              <div className="student-record" key={report.id}>
-                <div className="record-icon">R</div>
+            {foundItems.slice(0, 5).map((item) => (
+              <div className="student-record" key={item.id}>
+                <div className="record-icon">F</div>
                 <div className="record-main">
-                  <strong>{report.title}</strong>
-                  <span>
-                    {report.category} · {report.report_type} ·{" "}
-                    {formatDate(report.created_at)}
-                  </span>
+                  <strong>{item.title}</strong>
+                  <span>{item.category} · {item.location} · {formatDate(item.created_at)}</span>
                 </div>
-                <span className={`record-status status-${report.status}`}>
-                  {statusLabel(report.status)}
+                <span className="record-status status-published">
+                  {claimedItemIds.has(item.id) ? "Claimed" : "Available"}
                 </span>
               </div>
             ))}
@@ -2176,6 +2215,93 @@ function StudentDashboard({
       </section>
     </>
   );
+
+  const renderBrowse = () => {
+    const q = searchTerm.trim().toLowerCase();
+    const items = foundItems.filter((it) => {
+      const catOk = browseCategory === "All" || it.category === browseCategory;
+      const qOk = !q || [it.title, it.category, it.location, it.description || ""].join(" ").toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+    return (
+      <>
+        <div className="student-welcome">
+          <div>
+            <span className="student-eyebrow">CAMPUS FEED</span>
+            <h1>Browse Found Items</h1>
+            <p>Filter published finds by category and claim without duplicates.</p>
+          </div>
+          <div className="student-date">{items.length} shown</div>
+        </div>
+
+        <div className="student-search-panel">
+          <input
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by item, category, or location..."
+            aria-label="Browse found items"
+          />
+        </div>
+
+        <div className="student-quick-actions">
+          {["All", ...categories.slice(0, 6)].map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={browseCategory === c ? "student-primary-button" : "student-secondary-button"}
+              onClick={() => setBrowseCategory(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+
+        {foundLoading ? (
+          <div className="student-loader">Loading feed...</div>
+        ) : items.length === 0 ? (
+          <div className="student-empty">
+            <h3>No matching items</h3>
+            <p>Try another keyword or category.</p>
+          </div>
+        ) : (
+          <div className="student-found-grid">
+            {items.map((item) => {
+              const claimed = claimedItemIds.has(item.id);
+              return (
+                <article className="student-found-card" key={item.id}>
+                  {item.image_url ? (
+                    <img src={item.image_url} alt={item.title} />
+                  ) : (
+                    <div className="student-found-placeholder">ITEM</div>
+                  )}
+                  <div className="student-found-content">
+                    <span className="student-found-category">{item.category}</span>
+                    <h3>{item.title}</h3>
+                    <p>{item.description}</p>
+                    <span>Location: {item.location}</span>
+                    <small>Reported {formatDate(item.created_at)}</small>
+                    <button
+                      type="button"
+                      className="student-primary-button"
+                      disabled={claimed}
+                      onClick={() => {
+                        setSelectedItem(item);
+                        setShowClaimForm(true);
+                        setFeedback("");
+                      }}
+                    >
+                      {claimed ? "Already claimed" : "Claim this item"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </>
+    );
+  };
+
 
   const renderReports = () => (
     <>
@@ -2208,7 +2334,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} · {report.report_type} ·{" "}
+                    {report.category} Â· {report.report_type} Â·{" "}
                     {formatDate(report.created_at)}
                   </span>
                   {report.location && <small>{report.location}</small>}
@@ -2224,154 +2350,166 @@ function StudentDashboard({
     </>
   );
 
-  const renderClaims = () => (
-    <>
-      <div className="student-welcome">
-        <div>
-          <span className="student-eyebrow">RECOVERY CENTRE</span>
-          <h1>My Claims</h1>
-          <p>Search for found items and submit ownership claims.</p>
-        </div>
-      </div>
+  const renderClaims = () => {
+    const rows = claims.map((c) => {
+      const raw = (c.status || "pending").toLowerCase();
+      return { c, bucket: raw === "declined" ? "rejected" : raw };
+    });
+    const shown = claimStatusFilter === "all" ? rows : rows.filter((r) => r.bucket === claimStatusFilter);
+    const avail = filteredFoundItems.filter((i) => !claimedItemIds.has(i.id));
 
-      <div className="student-search-panel">
-        <input
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder="Search by item, category or location..."
-          aria-label="Search found items"
-        />
-      </div>
-
-      {foundLoading ? (
-        <div className="student-loader">Loading found items...</div>
-      ) : filteredFoundItems.length === 0 ? (
-        <div className="student-empty">
-          <h3>No matching found items</h3>
-          <p>Try another search or check again later.</p>
-        </div>
-      ) : (
-        <div className="student-found-grid">
-          {filteredFoundItems.map((item) => (
-            <article className="student-found-card" key={item.id}>
-              {item.image_url ? (
-                <img src={item.image_url} alt={item.title} />
-              ) : (
-                <div className="student-found-placeholder">ITEM</div>
-              )}
-
-              <div className="student-found-content">
-                <span className="student-found-category">{item.category}</span>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-                <span>Location: {item.location}</span>
-                <small>Reported {formatDate(item.created_at)}</small>
-                <button
-                  type="button"
-                  className="student-primary-button"
-                  onClick={() => {
-                    setSelectedItem(item);
-                    setShowClaimForm(true);
-                    setFeedback("");
-                  }}
-                >
-                  Claim this item
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      {showClaimForm && selectedItem && (
-        <div className="student-modal-backdrop">
-          <form className="student-claim-panel" onSubmit={submitClaim}>
-            <div className="student-card-heading">
-              <div>
-                <h2>Claim item</h2>
-                <p>{selectedItem.title}</p>
-              </div>
-              <button
-                type="button"
-                className="student-text-button"
-                onClick={() => {
-                  setShowClaimForm(false);
-                  setSelectedItem(null);
-                }}
-              >
-                Close
-              </button>
-            </div>
-
-            <label className="student-form-field">
-              Why does this item belong to you? *
-              <textarea
-                rows={4}
-                value={claimDescription}
-                onChange={(event) => setClaimDescription(event.target.value)}
-                placeholder="Describe identifying details..."
-                required
-                disabled={isPreviewMode}
-              />
-            </label>
-
-            <label className="student-form-field">
-              Private evidence (optional)
-              <textarea
-                rows={3}
-                value={claimEvidence}
-                onChange={(event) => setClaimEvidence(event.target.value)}
-                placeholder="Provide additional proof for management..."
-                disabled={isPreviewMode}
-              />
-            </label>
-
-            {isPreviewMode && (
-              <p className="student-feedback">
-                Preview mode: claim submissions are disabled.
-              </p>
-            )}
-
-            <button
-              className="student-primary-button"
-              type="submit"
-              disabled={isPreviewMode || claimSubmitting}
-            >
-              {claimSubmitting ? "Submitting..." : "Submit claim"}
-            </button>
-          </form>
-        </div>
-      )}
-
-      <section className="student-content-card">
-        <div className="student-card-heading">
-          <h2>My submitted claims</h2>
-          <span className="student-count">{claims.length} claims</span>
-        </div>
-
-        {claims.length === 0 ? (
-          <div className="student-empty">
-            <p>You have not submitted any claims yet.</p>
+    return (
+      <>
+        <div className="student-welcome">
+          <div>
+            <span className="student-eyebrow">RECOVERY CENTRE</span>
+            <h1>My Claims</h1>
+            <p>Submitted claims with status filters and available items without duplicates.</p>
           </div>
-        ) : (
-          <div className="student-record-list">
-            {claims.map((claim) => (
-              <div className="student-record" key={claim.id}>
-                <div className="record-icon">C</div>
-                <div className="record-main">
-                  <strong>Claim reference</strong>
-                  <span>{formatDate(claim.created_at)}</span>
-                </div>
-                <span className={`record-status status-${claim.status}`}>
-                  {statusLabel(claim.status)}
-                </span>
-              </div>
+          <div className="student-date">{claims.length} submitted · {avail.length} available</div>
+        </div>
+
+        <section className="student-content-card">
+          <div className="student-card-heading">
+            <div>
+              <h2>Submitted claims</h2>
+              <p>Filter by review status.</p>
+            </div>
+          </div>
+          <div className="student-quick-actions">
+            {(["all", "pending", "accepted", "rejected"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={claimStatusFilter === st ? "student-primary-button" : "student-secondary-button"}
+                onClick={() => setClaimStatusFilter(st)}
+              >
+                {st === "all" ? `All (${claims.length})` : statusLabel(st)}
+              </button>
             ))}
           </div>
+          {shown.length === 0 ? (
+            <div className="student-empty">
+              <h3>No claims in filter</h3>
+              <p>Switch status chips or claim an item below.</p>
+            </div>
+          ) : (
+            <div className="student-record-list">
+              {shown.map(({ c, bucket }) => {
+                const m = foundItems.find((i) => i.id === c.item_id);
+                return (
+                  <div className="student-record" key={c.id}>
+                    <div className="record-icon">C</div>
+                    <div className="record-main">
+                      <strong>{m?.title || `Item #${c.item_id.slice(0, 8)}`}</strong>
+                      <span>{(c as { reason?: string; description?: string }).reason || (c as { description?: string }).description || "Ownership claim"} · {formatDate(c.created_at)}</span>
+                    </div>
+                    <span className={`record-status status-${bucket}`}>{statusLabel(bucket)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="student-content-card">
+          <div className="student-card-heading">
+            <div>
+              <h2>Available to claim</h2>
+              <p>Search found items ({filteredFoundItems.length - avail.length} already claimed).</p>
+            </div>
+          </div>
+          <div className="student-search-panel">
+            <input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search found items..."
+              aria-label="Search found items"
+            />
+          </div>
+          {foundLoading ? (
+            <div className="student-loader">Loading...</div>
+          ) : filteredFoundItems.length === 0 ? (
+            <div className="student-empty">
+              <h3>No matches</h3>
+              <p>Try another search.</p>
+            </div>
+          ) : (
+            <div className="student-found-grid">
+              {filteredFoundItems.map((item) => {
+                const isClaimed = claimedItemIds.has(item.id);
+                return (
+                  <article className="student-found-card" key={item.id}>
+                    {item.image_url ? (
+                      <img src={item.image_url} alt={item.title} />
+                    ) : (
+                      <div className="student-found-placeholder">ITEM</div>
+                    )}
+                    <div className="student-found-content">
+                      <span className="student-found-category">{item.category}</span>
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                      <span>Location: {item.location}</span>
+                      <small>Reported {formatDate(item.created_at)}</small>
+                      <button
+                        type="button"
+                        className="student-primary-button"
+                        disabled={isClaimed}
+                        onClick={() => {
+                          setSelectedItem(item);
+                          setShowClaimForm(true);
+                          setFeedback("");
+                        }}
+                      >
+                        {isClaimed ? "Already claimed" : "Claim this item"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {showClaimForm && selectedItem && (
+          <div className="student-modal-backdrop">
+            <form className="student-claim-panel" onSubmit={submitClaim}>
+              <div className="student-card-heading">
+                <div>
+                  <h2>Claim item</h2>
+                  <p>{selectedItem.title}</p>
+                </div>
+                <button
+                  type="button"
+                  className="student-text-button"
+                  onClick={() => {
+                    setShowClaimForm(false);
+                    setSelectedItem(null);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+              <label className="student-form-field">
+                Why does this item belong to you? *
+                <textarea
+                  rows={4}
+                  value={claimDescription}
+                  onChange={(e) => setClaimDescription(e.target.value)}
+                  required
+                  disabled={isPreviewMode}
+                />
+              </label>
+              <button type="submit" className="student-primary-button" disabled={isPreviewMode || claimSubmitting}>
+                {claimSubmitting ? "Submitting..." : "Submit claim"}
+              </button>
+            </form>
+          </div>
         )}
-      </section>
-    </>
-  );
+      </>
+    );
+  };
+
 
   const renderMessages = () => {
     const getItem = (id: string) => itemMap.get(id);
@@ -2385,7 +2523,7 @@ function StudentDashboard({
     const getConversationSubtitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-      return `${lostItem?.title || "Lost item"} · ${foundItem?.title || "Found item"}`;
+      return `${lostItem?.title || "Lost item"} Â· ${foundItem?.title || "Found item"}`;
     };
 
     return (
@@ -2401,7 +2539,7 @@ function StudentDashboard({
           </div>
         </div>
 
-        <FriendshipHub user={user} isPreviewMode={isPreviewMode} />
+        <FriendshipHub user={user} isPreviewMode={isPreviewMode} targetUserId={pendingMessageUserId} targetTopic={pendingMessageTopic} onConsumeTargetUser={() => { setPendingMessageUserId(null); setPendingMessageTopic(null); }} />
 
         <section className="student-content-card student-chat-section">
           <div className="student-card-heading">
@@ -2873,7 +3011,7 @@ function StudentDashboard({
               onViewHome();
             }}
           >
-            ← Public homepage
+            â†Â Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -2915,7 +3053,7 @@ function StudentDashboard({
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              ← Return to Admin
+              â†Â Return to Admin
             </button>
           </div>
         )}
@@ -2949,6 +3087,7 @@ function StudentDashboard({
               <div key={activeSection} className="student-section-enter">
 
               {activeSection === "Overview" && renderOverview()}
+              {activeSection === "Browse" && renderBrowse()}
               {activeSection === "My Reports" && renderReports()}
               {activeSection === "My Claims" && renderClaims()}
               {activeSection === "Messages" && renderMessages()}
@@ -2959,7 +3098,7 @@ function StudentDashboard({
           )}
 
           <footer className="student-dashboard-footer">
-            SUMAS Lost &amp; Found · Student Portal
+            SUMAS Lost &amp; Found Â· Student Portal
           </footer>
         </main>
       </div>
