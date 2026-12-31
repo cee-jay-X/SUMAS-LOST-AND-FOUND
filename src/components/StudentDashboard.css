@@ -1785,3 +1785,44 @@
   gap: 14px;
   padding: 18px;
 }
+/* === COMMUNITY & FOUND CARD SPACING POLISH === */
+.student-dashboard .student-search-panel {
+  margin: 18px 0 26px;
+  padding: 4px 0;
+}
+
+.student-dashboard .student-found-grid {
+  display: grid;
+  gap: 24px;
+  margin-top: 18px;
+}
+
+.student-dashboard .student-found-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 20px;
+}
+
+.student-dashboard .student-found-content > span,
+.student-dashboard .student-found-content > small {
+  display: block;
+  margin-top: 2px;
+}
+
+.student-dashboard .student-found-content .student-primary-button {
+  align-self: flex-end;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+/* Remove S avatar and SUMAS Student label in Community cards */
+.student-dashboard .student-community-avatar,
+.student-dashboard .student-community-user,
+.student-dashboard .student-member-avatar,
+.student-dashboard .student-member-name {
+  display: none;
+}
