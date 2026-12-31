@@ -1781,66 +1781,116 @@
 }
 
 .maintenance-toggle-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 6px 13px;
   border-radius: 999px;
   font-weight: 600;
-  font-size: 0.78rem;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  transition:
+    transform 180ms ease,
+    border-color 220ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
+}
+
+/* Diagonal mirror reflection across the pill */
+.maintenance-toggle-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    rgba(255, 255, 255, 0) 48%,
+    rgba(255, 255, 255, 0.16) 76%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  transform: translateX(-18%);
+  transition: transform 360ms ease, opacity 220ms ease;
+  pointer-events: none;
 }
 
 .maintenance-toggle-btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
+.maintenance-toggle-btn:hover:not(:disabled)::before {
+  transform: translateX(18%);
+}
+
 .maintenance-toggle-btn .maintenance-dot {
+  position: relative;
+  z-index: 1;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-/* OFF state: compact red glow (suspension currently OFF) */
+/* OFF state: smoked rose-glass mirror (suspension currently OFF) */
 .maintenance-toggle-btn.is-off {
-  color: #fff1f2;
-  background: linear-gradient(135deg, #b91c1c, #dc2626);
+  color: #ffe4e6;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.16),
+    rgba(225, 29, 72, 0.18) 55%,
+    rgba(15, 23, 42, 0.45)
+  );
   border: 1px solid rgba(254, 205, 211, 0.42);
-  box-shadow: 0 0 6px rgba(220, 38, 38, 0.28);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.35),
+    0 6px 16px rgba(15, 23, 42, 0.22);
 }
 
 .maintenance-toggle-btn.is-off .maintenance-dot {
-  background: #fecdd3;
-  box-shadow: 0 0 4px rgba(253, 164, 175, 0.65);
+  background: #fda4af;
+  box-shadow: 0 0 6px rgba(253, 164, 175, 0.8);
 }
 
 .maintenance-toggle-btn.is-off:hover:not(:disabled) {
-  box-shadow: 0 0 10px rgba(220, 38, 38, 0.42);
+  border-color: rgba(254, 205, 211, 0.65);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 8px 20px rgba(225, 29, 72, 0.22);
 }
 
-/* ON state: compact green pulse (all-account suspension active) */
+/* ON state: frosted emerald-glass mirror (all-account suspension active) */
 .maintenance-toggle-btn.is-on {
   color: #ecfdf5;
-  background: linear-gradient(135deg, #047857, #059669);
-  border: 1px solid rgba(110, 231, 183, 0.52);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.2),
+    rgba(16, 185, 129, 0.22) 55%,
+    rgba(15, 23, 42, 0.42)
+  );
+  border: 1px solid rgba(167, 243, 208, 0.52);
   animation: maintenance-glow 2.4s ease-in-out infinite;
 }
 
 .maintenance-toggle-btn.is-on .maintenance-dot {
   background: #a7f3d0;
-  box-shadow: 0 0 5px rgba(110, 231, 183, 0.75);
+  box-shadow: 0 0 6px rgba(167, 243, 208, 0.85);
 }
 
 @keyframes maintenance-glow {
   0%, 100% {
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.34), 0 0 10px rgba(5, 150, 105, 0.14);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.48),
+      0 6px 16px rgba(16, 185, 129, 0.22);
   }
   50% {
-    box-shadow: 0 0 11px rgba(16, 185, 129, 0.52), 0 0 16px rgba(5, 150, 105, 0.22);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.65),
+      0 8px 22px rgba(52, 211, 153, 0.34);
   }
 }
 

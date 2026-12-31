@@ -143,7 +143,6 @@ export default function ManagementDashboard({
   const isOwner = role === "owner";
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [togglingMaintenance, setTogglingMaintenance] = useState(false);
-  const [maintenanceNotice, setMaintenanceNotice] = useState<string | null>(null);
 
   const loadDashboardData = useCallback(
     async (showRefresh = false) => {
@@ -228,21 +227,13 @@ export default function ManagementDashboard({
   const toggleMaintenanceMode = async () => {
     if (!isOwner) return;
     setTogglingMaintenance(true);
-    setMaintenanceNotice(null);
     const next = !maintenanceMode;
     const { error } = await supabase
       .from("app_settings")
       .update({ maintenance_mode: next, updated_at: new Date().toISOString() })
       .eq("id", "global");
-    if (error) {
-      setMaintenanceNotice(error.message);
-    } else {
+    if (!error) {
       setMaintenanceMode(next);
-      setMaintenanceNotice(
-        next
-          ? "All-account suspension is ON. Non-owner logins are blocked."
-          : "All-account suspension is OFF. Normal access restored."
-      );
     }
     setTogglingMaintenance(false);
   };
@@ -1246,9 +1237,6 @@ useEffect(() => {
                               ? "Turn OFF All-Account Suspension"
                               : "Turn ON All-Account Suspension"}
                         </button>
-                        {maintenanceNotice && (
-                          <small className="maintenance-notice">{maintenanceNotice}</small>
-                        )}
                       </div>
                     )}
                   </div>
