@@ -1232,13 +1232,14 @@ useEffect(() => {
                       </p>
                     </div>
                     {isOwner && (
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" }}>
+                      <div className="maintenance-control">
                         <button
                           type="button"
-                          className="student-primary-button"
+                          className={`maintenance-toggle-btn ${maintenanceMode ? "is-on" : "is-off"}`}
                           disabled={togglingMaintenance}
                           onClick={toggleMaintenanceMode}
                         >
+                          <span className="maintenance-dot" aria-hidden="true" />
                           {togglingMaintenance
                             ? "Updating..."
                             : maintenanceMode
@@ -1246,7 +1247,7 @@ useEffect(() => {
                               : "Turn ON All-Account Suspension"}
                         </button>
                         {maintenanceNotice && (
-                          <small>{maintenanceNotice}</small>
+                          <small className="maintenance-notice">{maintenanceNotice}</small>
                         )}
                       </div>
                     )}
