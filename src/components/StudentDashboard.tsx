@@ -829,7 +829,7 @@ function FriendshipHub({
 
                       <div className="student-community-body">
                         <span className="student-found-category">
-                          {item.report_type.toUpperCase()} Â· {item.category}
+                          {item.report_type.toUpperCase()} &middot; {item.category}
                         </span>
                         <h3>{item.title}</h3>
                         <p>{item.description}</p>
@@ -2334,7 +2334,7 @@ function StudentDashboard({
                 <div className="record-main">
                   <strong>{report.title}</strong>
                   <span>
-                    {report.category} Â· {report.report_type} Â·{" "}
+                    {report.category} &middot; {report.report_type} &middot;{" "}
                     {formatDate(report.created_at)}
                   </span>
                   {report.location && <small>{report.location}</small>}
@@ -2523,7 +2523,7 @@ function StudentDashboard({
     const getConversationSubtitle = (conversation: Conversation) => {
       const lostItem = getItem(conversation.lost_item_id);
       const foundItem = getItem(conversation.found_item_id);
-      return `${lostItem?.title || "Lost item"} Â· ${foundItem?.title || "Found item"}`;
+      return `${lostItem?.title || "Lost item"} &middot; ${foundItem?.title || "Found item"}`;
     };
 
     return (
@@ -3011,7 +3011,7 @@ function StudentDashboard({
               onViewHome();
             }}
           >
-            â†Â Public homepage
+&larr; Public homepage
           </button>
 
           <div className="sidebar-user">
@@ -3053,7 +3053,7 @@ function StudentDashboard({
               className="student-preview-return"
               onClick={onReturnToAdmin}
             >
-              â†Â Return to Admin
+&larr; Return to Admin
             </button>
           </div>
         )}
@@ -3098,7 +3098,7 @@ function StudentDashboard({
           )}
 
           <footer className="student-dashboard-footer">
-            SUMAS Lost &amp; Found Â· Student Portal
+            SUMAS Lost &amp; Found &middot; Student Portal
           </footer>
         </main>
       </div>
