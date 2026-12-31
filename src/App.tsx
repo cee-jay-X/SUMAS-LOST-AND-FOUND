@@ -371,6 +371,27 @@ function App() {
 
         const role = data?.role as Role | undefined;
 
+        /* === MAINTENANCE MODE GUARD === */
+        if (role && role !== "owner") {
+          const { data: settings } = await supabase
+            .from("app_settings")
+            .select("maintenance_mode, maintenance_message")
+            .eq("id", "global")
+            .maybeSingle();
+
+          if (settings?.maintenance_mode) {
+            await supabase.auth.signOut();
+            if (!active) return;
+            setProfileRole(null);
+            setRoleError(
+              settings.maintenance_message ||
+                "System maintenance is in progress. All non-owner accounts are temporarily suspended."
+            );
+            setRoleLoading(false);
+            return;
+          }
+        }
+
         if (!role || !allowedRoles.includes(role)) {
           setRoleError(
             "Your account does not have a valid assigned role. Please contact the system Owner."

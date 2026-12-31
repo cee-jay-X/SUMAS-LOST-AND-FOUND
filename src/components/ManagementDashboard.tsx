@@ -141,6 +141,9 @@ export default function ManagementDashboard({
 
   const canManage = role === "owner" || role === "admin";
   const isOwner = role === "owner";
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [togglingMaintenance, setTogglingMaintenance] = useState(false);
+  const [maintenanceNotice, setMaintenanceNotice] = useState<string | null>(null);
 
   const loadDashboardData = useCallback(
     async (showRefresh = false) => {
@@ -208,7 +211,42 @@ export default function ManagementDashboard({
     [canManage]
   );
 
+  /* === MAINTENANCE MODE EFFECT === */
   useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase
+        .from("app_settings")
+        .select("maintenance_mode")
+        .eq("id", "global")
+        .single();
+      if (active && data) setMaintenanceMode(Boolean(data.maintenance_mode));
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const toggleMaintenanceMode = async () => {
+    if (!isOwner) return;
+    setTogglingMaintenance(true);
+    setMaintenanceNotice(null);
+    const next = !maintenanceMode;
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ maintenance_mode: next, updated_at: new Date().toISOString() })
+      .eq("id", "global");
+    if (error) {
+      setMaintenanceNotice(error.message);
+    } else {
+      setMaintenanceMode(next);
+      setMaintenanceNotice(
+        next
+          ? "All-account suspension is ON. Non-owner logins are blocked."
+          : "All-account suspension is OFF. Normal access restored."
+      );
+    }
+    setTogglingMaintenance(false);
+  };
+useEffect(() => {
     let active = true;
 
     const load = async () => {
@@ -1193,6 +1231,25 @@ export default function ManagementDashboard({
                         View registered users and manage platform roles.
                       </p>
                     </div>
+                    {isOwner && (
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" }}>
+                        <button
+                          type="button"
+                          className="student-primary-button"
+                          disabled={togglingMaintenance}
+                          onClick={toggleMaintenanceMode}
+                        >
+                          {togglingMaintenance
+                            ? "Updating..."
+                            : maintenanceMode
+                              ? "Turn OFF All-Account Suspension"
+                              : "Turn ON All-Account Suspension"}
+                        </button>
+                        {maintenanceNotice && (
+                          <small>{maintenanceNotice}</small>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="management-table-toolbar">
